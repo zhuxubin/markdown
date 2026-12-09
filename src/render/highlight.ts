@@ -3,24 +3,16 @@ import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { bundledLanguages } from "shiki/langs";
 import githubDark from "shiki/themes/github-dark.mjs";
 import githubLight from "shiki/themes/github-light.mjs";
-// The common languages are bundled and ready at startup; every other bundled
-// language is fetched on first use (see `highlightCode`).
+// A few common languages are bundled and ready at startup; every other
+// bundled language is fetched on first use (see `highlightCode`), and the
+// Document re-renders when it arrives (`onLanguageLoaded`).
 import bash from "shiki/langs/shellscript.mjs";
-import c from "shiki/langs/c.mjs";
-import css from "shiki/langs/css.mjs";
-import diff from "shiki/langs/diff.mjs";
 import go from "shiki/langs/go.mjs";
-import html from "shiki/langs/html.mjs";
-import java from "shiki/langs/java.mjs";
 import javascript from "shiki/langs/javascript.mjs";
 import json from "shiki/langs/json.mjs";
 import markdown from "shiki/langs/markdown.mjs";
 import python from "shiki/langs/python.mjs";
-import rust from "shiki/langs/rust.mjs";
-import sql from "shiki/langs/sql.mjs";
-import toml from "shiki/langs/toml.mjs";
 import typescript from "shiki/langs/typescript.mjs";
-import yaml from "shiki/langs/yaml.mjs";
 
 /**
  * The two code themes. Every token carries both colors as the CSS variables
@@ -33,7 +25,7 @@ const highlighter = createHighlighterCoreSync({
   // The JS engine avoids loading WASM, so highlighting stays synchronous.
   engine: createJavaScriptRegexEngine({ forgiving: true }),
   themes: [githubLight, githubDark],
-  langs: [bash, c, css, diff, go, html, java, javascript, json, markdown, python, rust, sql, toml, typescript, yaml],
+  langs: [bash, go, javascript, json, markdown, python, typescript],
 });
 
 const loading = new Set<string>();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { onLanguageLoaded } from "./highlight";
 import { renderDocument } from "./render";
 
 const DOC_PATH = "/notes/doc.md";
@@ -179,6 +180,22 @@ describe("renderDocument", () => {
     expect(tokens.length).toBeGreaterThan(1);
     expect(tokens.some((t) => t.style.getPropertyValue("--shiki-dark") !== "")).toBe(true);
     expect(tokens.some((t) => t.style.getPropertyValue("--shiki-light") !== "")).toBe(true);
+  });
+
+  it("shows a less common language as plain text first, then highlighted once it has loaded", async () => {
+    const markdown = "```rust\nfn main() {}\n```";
+    const tokens = () => render(markdown).root.querySelectorAll("pre.shiki code span[style]").length;
+    const loaded = new Promise<void>((resolve) => {
+      const off = onLanguageLoaded(() => {
+        off();
+        resolve();
+      });
+    });
+
+    expect(tokens()).toBe(0);
+    await loaded;
+
+    expect(tokens()).toBeGreaterThan(1);
   });
 
   it("shows unknown or missing languages as plain text without throwing", () => {
