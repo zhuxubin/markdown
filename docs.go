@@ -12,6 +12,8 @@ import (
 // capabilities; Markdown is rendered in the frontend (ADR 0001).
 type Docs struct {
 	dialog Dialog
+	// shell opens external links; nil means the native one (shell.go).
+	shell Shell
 	// announce tells the frontend that paths are waiting in TakePendingOpens.
 	announce func()
 

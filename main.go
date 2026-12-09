@@ -28,9 +28,13 @@ func main() {
 		}
 	})
 	mygo.Bind(docs)
+	// Local images load through their own scheme; file:// is blocked in the page.
+	if err := mygo.Protocol.Handle(LocalImageScheme, ImageHandler()); err != nil {
+		log.Fatal(err)
+	}
 
 	mygo.App.WhenReady(func() {
-		window.Store(mygo.NewWindow(mygo.WindowOptions{
+		w := mygo.NewWindow(mygo.WindowOptions{
 			Title:           "Markdown Viewer",
 			URL:             "/",
 			Width:           1200,
@@ -39,7 +43,9 @@ func main() {
 			MinHeight:       400,
 			StateKey:        "main",
 			BackgroundColor: "light-dark(#ffffff, #1e1e1e)", // --bg in src/style.css
-		}))
+		})
+		keepPageInApp(w.Page(), nativeShell{})
+		window.Store(w)
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

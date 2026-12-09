@@ -25,6 +25,12 @@ export interface PathStat {
  */
 export const Docs = {
   /**
+   * OpenExternal opens an http(s) or mailto link with the system's default
+   * program (the browser, the mail app). Other URLs are refused, so the page
+   * cannot use it to launch arbitrary files or apps.
+   */
+  openExternal: bind<[string], void>("Docs.OpenExternal", (rawURL: string) => [rawURL]),
+  /**
    * PickFiles shows the open dialog and returns the chosen absolute paths,
    * or an empty list if the user canceled.
    */
