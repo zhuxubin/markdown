@@ -20,7 +20,8 @@ export interface SanitizePolicy {
 export const sanitizePolicy: SanitizePolicy = {
   attributes: [],
   tags: [],
-  uriSchemes: ["http", "https", "mailto", "tel"],
+  // `localfile`: local images (LOCAL_IMAGE_SCHEME in ./links).
+  uriSchemes: ["http", "https", "mailto", "tel", "localfile"],
 };
 
 function uriPattern(schemes: string[]): RegExp {

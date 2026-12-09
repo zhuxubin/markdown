@@ -150,7 +150,7 @@ describe("renderDocument", () => {
     const attributes = [...root.querySelectorAll("*")].flatMap((el) => [...el.attributes]);
     expect(attributes.filter((a) => a.name.startsWith("on"))).toEqual([]);
     expect(attributes.filter((a) => /javascript:/i.test(a.value))).toEqual([]);
-    expect(root.querySelector("img")?.getAttribute("src")).toBe("x.png");
+    expect(root.querySelector("img")?.getAttribute("src")).toBe("localfile://localhost/notes/x.png");
     expect(root.querySelector("a")?.textContent).toBe("html link");
   });
 
@@ -260,6 +260,82 @@ describe("renderDocument", () => {
 
     it("is empty when the Document has no headings", () => {
       expect(render("Just a paragraph.").outline).toEqual([]);
+    });
+  });
+
+  describe("local images", () => {
+    const src = (markdown: string) => render(markdown).root.querySelector("img")?.getAttribute("src");
+
+    it("loads a relative image through the local image protocol, resolved against the Document's folder", () => {
+      expect(src("![](img/a.png)")).toBe("localfile://localhost/notes/img/a.png");
+      expect(src("![](./a.png)")).toBe("localfile://localhost/notes/a.png");
+    });
+
+    it("resolves `../` to folders outside the Document's folder", () => {
+      expect(src("![](../../shared/pic.svg)")).toBe("localfile://localhost/shared/pic.svg");
+    });
+
+    it("loads an absolute path, and a file: URL, through the protocol", () => {
+      expect(src("![](/Users/me/pic.jpg)")).toBe("localfile://localhost/Users/me/pic.jpg");
+      expect(src("![](file:///Users/me/pic.jpg)")).toBe("localfile://localhost/Users/me/pic.jpg");
+    });
+
+    it("percent-encodes each path segment, so spaces and Chinese characters survive", () => {
+      expect(src("![](<我的 图片/截图 1.png>)")).toBe(
+        "localfile://localhost/notes/%E6%88%91%E7%9A%84%20%E5%9B%BE%E7%89%87/%E6%88%AA%E5%9B%BE%201.png",
+      );
+      // Already-encoded paths are not encoded twice.
+      expect(src("![](my%20pic.png)")).toBe("localfile://localhost/notes/my%20pic.png");
+    });
+
+    it("leaves http(s), protocol-relative and data: images alone", () => {
+      expect(src("![](https://example.com/a.png)")).toBe("https://example.com/a.png");
+      expect(src("![](http://example.com/a.png)")).toBe("http://example.com/a.png");
+      expect(src("![](//cdn.example.com/a.png)")).toBe("//cdn.example.com/a.png");
+      expect(src("![](data:image/png;base64,iVBORw0KGgo=)")).toBe("data:image/png;base64,iVBORw0KGgo=");
+    });
+
+    it("rewrites images written as inline HTML too", () => {
+      expect(src('<img src="../x.gif" alt="x">')).toBe("localfile://localhost/x.gif");
+    });
+  });
+
+  describe("links", () => {
+    const link = (markdown: string) => {
+      const a = render(markdown).root.querySelector("a")!;
+      return { kind: a.dataset.link, path: a.dataset.path, anchor: a.dataset.anchor };
+    };
+
+    it("marks `#anchor` links as in-Document anchors", () => {
+      expect(link("[x](#setup)")).toEqual({ kind: "anchor", path: undefined, anchor: "setup" });
+      expect(link("[x](#安装步骤)")).toEqual({ kind: "anchor", path: undefined, anchor: "安装步骤" });
+    });
+
+    it("marks local .md links as Documents with their absolute path and optional anchor", () => {
+      expect(link("[b](./b.md)")).toEqual({ kind: "document", path: "/notes/b.md", anchor: undefined });
+      expect(link("[b](../other/b.md#install)")).toEqual({ kind: "document", path: "/other/b.md", anchor: "install" });
+      expect(link("[b](/abs/B.MARKDOWN)")).toEqual({ kind: "document", path: "/abs/B.MARKDOWN", anchor: undefined });
+      expect(link("[b](<中文 笔记.md#第二节>)")).toEqual({
+        kind: "document",
+        path: "/notes/中文 笔记.md",
+        anchor: "第二节",
+      });
+    });
+
+    it("marks http(s) and mailto links as external", () => {
+      expect(link("[x](https://example.com/a.md)").kind).toBe("external");
+      expect(link("[x](http://example.com)").kind).toBe("external");
+      expect(link("[x](mailto:me@example.com)").kind).toBe("external");
+      expect(link("See https://example.com").kind).toBe("external");
+    });
+
+    it("leaves other links unmarked", () => {
+      expect(link("[x](./photo.pdf)").kind).toBeUndefined();
+      expect(link("[x](tel:123)").kind).toBeUndefined();
+    });
+
+    it("marks footnote references as anchors", () => {
+      expect(link("Claim.[^1]\n\n[^1]: Source.").kind).toBe("anchor");
     });
   });
 });
