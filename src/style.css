@@ -157,3 +157,45 @@ body {
   font-size: 0.9em;
   color: var(--muted);
 }
+
+/* Find bar (Cmd+F), pinned to the top of the content pane. */
+.find-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.find-bar input {
+  width: 220px;
+}
+
+.find-count {
+  min-width: 4em;
+  color: var(--muted);
+  font-size: 0.85em;
+  text-align: right;
+}
+
+mark.find-match {
+  background: #fff3a3;
+  color: inherit;
+  border-radius: 2px;
+}
+
+mark.find-match.find-current {
+  background: #ff9632;
+  color: #000;
+}
+
+@media (prefers-color-scheme: dark) {
+  mark.find-match {
+    background: #6b5d1a;
+  }
+}
