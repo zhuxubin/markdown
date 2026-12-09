@@ -77,6 +77,24 @@ Packaging is configured in `mygo.config.ts`:
 - `icon`: `resources/icon.png`, rendered from `resources/icon.svg` with `rsvg-convert -w 1024 -h 1024 resources/icon.svg -o resources/icon.png`.
 - `fileAssociations`: declares the app as a Viewer for `md` and `markdown`. On macOS, Finder lists it under "Open With" once LaunchServices has registered the app, which happens after you copy it to `/Applications` and launch it once. On Windows, the installer registers it, so File Explorer lists it under "Open with".
 
+## CI and Releases
+
+GitHub Actions builds the apps on GitHub's machines:
+
+- **Every push to `main` and every pull request** (`.github/workflows/ci.yml`) runs `bun run check`, then builds the macOS DMG (universal) and the Windows installers and portable zips (x64 and ARM64). Download them from the run's page under *Artifacts*; they are kept for 14 days.
+- **A version tag** (`.github/workflows/release.yml`) builds the same files and attaches them to a draft GitHub Release. Check it on the Releases page and publish it.
+
+The version lives in one place, `"version"` in `package.json`; `mygo.config.ts` reads it. To release a new version:
+
+```sh
+bun pm version patch    # 0.1.0 → 0.1.1, commits it and tags v0.1.1 (minor → 0.2.0, major → 1.0.0)
+git push --follow-tags  # pushes the commit and the tag; release.yml builds the draft release
+```
+
+A tag that does not match `package.json`'s version fails the release before anything is built.
+
+The apps are not code-signed yet. On macOS, Gatekeeper blocks the first launch: right-click the app and choose *Open* (or allow it in System Settings › Privacy & Security). On Windows, SmartScreen warns: choose *More info › Run anyway*.
+
 ## License
 
 [MIT](LICENSE) © 2026 zhuxubin

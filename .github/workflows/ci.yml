@@ -1,0 +1,30 @@
+# Checks every push to main and every pull request, then builds the apps
+# and keeps them as the run's artifacts (Actions › the run › Artifacts).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+
+  build:
+    needs: check
+    uses: ./.github/workflows/build.yml
+    with:
+      retention-days: 14

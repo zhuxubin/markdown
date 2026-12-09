@@ -1,10 +1,12 @@
 import { defineConfig } from "mygo-cli";
+import pkg from "./package.json" with { type: "json" };
 
 export default defineConfig({
   name: "Markdown Viewer",
   // Bundle id. Placeholder reverse-DNS; change it if you own a domain.
   identifier: "run.local.markdownviewer",
-  version: "0.1.0",
+  // The app version: bump it in package.json (`bun pm version patch`).
+  version: pkg.version,
   // `mygo dev` runs devCommand and loads devUrl; `mygo build` runs
   // buildCommand and embeds frontendDist into the app.
   devUrl: "http://localhost:5173",

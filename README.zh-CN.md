@@ -101,6 +101,24 @@ Markdown 渲染全部在前端完成。Go 服务只提供本地能力，比如�
 - `icon`：`resources/icon.png`。它由 `resources/icon.svg` 用 `rsvg-convert -w 1024 -h 1024 resources/icon.svg -o resources/icon.png` 渲染生成。
 - `fileAssociations`：把本程序声明为 `md` 和 `markdown` 文件的查看器（Viewer）。在 macOS 上，程序需要先被 LaunchServices 注册，Finder 才会在“打开方式”里列出它：把它复制到 `/Applications` 并启动一次即可完成注册。在 Windows 上，安装包会完成注册，文件资源管理器的“打开方式”里就会出现它。
 
+## CI 与发布
+
+GitHub Actions 会在 GitHub 的机器上打包：
+
+- **每次推送到 `main` 或提交 PR**（`.github/workflows/ci.yml`）：先跑 `bun run check`，再打出 macOS 通用 DMG，以及 Windows x64 和 ARM64 的安装包与免安装 zip。在本次运行页面的 *Artifacts* 里下载，保留 14 天。
+- **推送版本 tag**（`.github/workflows/release.yml`）：打出同样的文件，挂到一个 GitHub Release 草稿上。在 Releases 页面检查无误后，点发布。
+
+版本号只在一处维护：`package.json` 里的 `"version"`，`mygo.config.ts` 会读取它。发布新版本：
+
+```sh
+bun pm version patch    # 0.1.0 → 0.1.1，同时提交并打 tag v0.1.1（minor 是 0.2.0，major 是 1.0.0）
+git push --follow-tags  # 推送提交和 tag，release.yml 会打包并生成 Release 草稿
+```
+
+如果 tag 和 `package.json` 的版本号不一致，发布会在打包前直接失败。
+
+安装包目前没有代码签名。macOS 上第一次打开会被 Gatekeeper 拦截：右键点应用选“打开”（或在“系统设置 › 隐私与安全性”里允许）。Windows 上 SmartScreen 会提示风险：点“更多信息 › 仍要运行”。
+
 ## 开源协议
 
 [MIT](LICENSE) © 2026 zhuxubin

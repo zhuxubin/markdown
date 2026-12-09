@@ -1,0 +1,56 @@
+# Builds the macOS and Windows apps and keeps them as artifacts. Called by
+# ci.yml (every push) and release.yml (version tags).
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      retention-days:
+        type: number
+        default: 14
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Signing and disk images need macOS; one universal app for Apple Silicon and Intel.
+          - { name: macOS, os: macos-latest, script: "build" }
+          # MyGo needs no cgo, so Linux compiles Windows apps; NSIS makes the installers.
+          - { name: Windows, os: ubuntu-latest, script: "build:windows" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Install NSIS, for the Windows installers
+        if: matrix.name == 'Windows'
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: bun run ${{ matrix.script }}
+      - name: Collect the files to ship
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir dist-app
+          if [ "${{ matrix.name }}" = macOS ]; then
+            cp build/darwin-universal/*.dmg dist-app/
+          else
+            version="$(jq -r .version package.json)"
+            for arch in amd64 arm64; do
+              cp build/windows-$arch/*-setup-*.exe dist-app/
+              # A portable zip of the app, for running it without installing.
+              (cd build/windows-$arch && zip -qr "$GITHUB_WORKSPACE/dist-app/markdown-viewer-$version-windows-$arch.zip" . -x '*-setup-*.exe')
+            done
+          fi
+          ls -l dist-app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: markdown-viewer-${{ matrix.name }}
+          path: dist-app/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
