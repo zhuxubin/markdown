@@ -1,0 +1,33 @@
+# Markdown 查看器
+
+一个只读的桌面 Markdown 查看器：打开本地 Markdown 文件，渲染出来阅读，并重点保证 Mermaid 图的渲染质量。
+
+## Language
+
+**Document（文档）**:
+用户在本程序中打开的一个本地 Markdown 文件，以其磁盘路径唯一标识。
+_Avoid_: 文件、Tab、页面
+
+**Document List（文档列表）**:
+左侧栏中所有已打开的 **Document**，按打开顺序排列；同一路径只出现一次。
+_Avoid_: 文件列表、文件树、标签栏
+
+**Active Document（当前文档）**:
+**Document List** 中被选中、正在内容区渲染的那一个 **Document**；任意时刻至多一个。
+_Avoid_: 当前文件、选中项
+
+**Missing Document（丢失文档）**:
+仍在 **Document List** 中、但其路径在磁盘上已不存在的 **Document**。
+_Avoid_: 失效文件、坏链接
+
+**Outline（大纲）**:
+由 **Active Document** 的各级标题构成的导航目录，显示在内容区右侧，并高亮当前阅读位置所在的标题。
+_Avoid_: 标题栏、TOC、目录树
+
+**Diagram（图表）**:
+**Document** 中一个 `mermaid` 代码块渲染出的图形。
+_Avoid_: 图片、Mermaid 块、流程图（流程图只是其中一种）
+
+**Session（会话）**:
+程序退出时保存的 **Document List** 和 **Active Document**，下次启动时恢复。
+_Avoid_: 工作区、历史记录
