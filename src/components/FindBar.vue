@@ -5,7 +5,8 @@ import type { Document } from "../workspace/workspace";
 
 /**
  * Cmd+F find within the Active Document. `root` is the element holding the
- * rendered Document; find runs again whenever the Document or its content changes.
+ * rendered Document. The parent calls `refresh()` after every render of it
+ * (new content, or a lazily loaded code language), so the matches follow the DOM.
  */
 const props = defineProps<{ root: HTMLElement | null; document: Document | null }>();
 
@@ -17,18 +18,26 @@ const result = shallowRef<FindResult | null>(null);
 const current = ref(0);
 const count = ref(0);
 
-function run() {
+/** Runs find again; `keep` stays on the current match (by position) and does not scroll to it. */
+function run(keep = false) {
+  const at = keep ? (result.value?.current ?? 1) : 1;
   result.value?.clear();
   const searchable = open.value && props.document && props.root;
-  result.value = searchable ? findInContainer(props.root!, query.value) : null;
-  sync();
+  result.value = searchable ? findInContainer(props.root!, query.value, at) : null;
+  sync(!keep);
 }
 
-function sync() {
+function sync(reveal = true) {
   current.value = result.value?.current ?? 0;
   count.value = result.value?.count ?? 0;
-  result.value?.currentElement?.scrollIntoView({ block: "center" });
+  if (reveal) result.value?.currentElement?.scrollIntoView({ block: "center" });
 }
+
+/** The Document was rendered again: find in the new DOM, keeping the current match. */
+function refresh() {
+  run(true);
+}
+defineExpose({ refresh });
 
 function step(forward: boolean) {
   if (!result.value) return;
@@ -73,12 +82,9 @@ onBeforeUnmount(() => {
   result.value?.clear();
 });
 
-// Runs after the content pane has re-rendered, so find sees the new DOM.
-watch(
-  [query, () => props.root, () => props.document?.path, () => props.document?.content],
-  run,
-  { flush: "post" },
-);
+watch([query, () => props.root], () => run(), { flush: "post" });
+// A missing Document renders nothing (and emits no render): drop the matches.
+watch([() => props.document?.path, () => props.document?.missing], () => run(), { flush: "post" });
 </script>
 
 <template>

@@ -8,7 +8,10 @@ import type { Document } from "../workspace/workspace";
 const props = defineProps<{ document: Document }>();
 const emit = defineEmits<{
   outline: [items: OutlineItem[]];
-  /** The rendered HTML is in the DOM, so its heading anchors can be scrolled to. */
+  /**
+   * The rendered HTML is in the DOM: after the first render and after every
+   * re-render (changed content, or a lazily loaded code language arrived).
+   */
   rendered: [];
 }>();
 

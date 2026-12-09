@@ -82,6 +82,15 @@ describe("findInContainer", () => {
     expect(root.querySelectorAll("mark.find-current")).toHaveLength(1);
   });
 
+  it("can start on a later match, so a re-run after a re-render keeps the current one", () => {
+    const root = container("<p>a1 a2 a3</p>");
+
+    const find = findInContainer(root, "a", 2);
+
+    expect(find.current).toBe(2);
+    expect(findInContainer(container("<p>a1</p>"), "a", 3).current).toBe(1);
+  });
+
   it("reports no current match when nothing matches", () => {
     const root = container("<p>hello</p>");
 

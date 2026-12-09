@@ -14,8 +14,12 @@ export interface FindResult {
   clear(): void;
 }
 
-/** Highlights every case-insensitive match of `query` in the text under `root`. */
-export function findInContainer(root: HTMLElement, query: string): FindResult {
+/**
+ * Highlights every case-insensitive match of `query` in the text under `root`.
+ * `start` is the 1-based match to make current (the last one if there are
+ * fewer), so running find again on re-rendered content can keep its place.
+ */
+export function findInContainer(root: HTMLElement, query: string, start = 1): FindResult {
   const marks: HTMLElement[] = [];
   const needle = query.toLowerCase();
 
@@ -23,20 +27,20 @@ export function findInContainer(root: HTMLElement, query: string): FindResult {
     for (const node of textNodes(root)) {
       const text = node.data;
       const lower = text.toLowerCase();
-      let start = lower.indexOf(needle);
-      if (start < 0) continue;
+      let at = lower.indexOf(needle);
+      if (at < 0) continue;
       const doc = node.ownerDocument;
       const parts = doc.createDocumentFragment();
       let last = 0;
-      while (start >= 0) {
-        if (start > last) parts.append(text.slice(last, start));
+      while (at >= 0) {
+        if (at > last) parts.append(text.slice(last, at));
         const mark = doc.createElement("mark");
         mark.className = "find-match";
-        mark.textContent = text.slice(start, start + needle.length);
+        mark.textContent = text.slice(at, at + needle.length);
         parts.append(mark);
         marks.push(mark);
-        last = start + needle.length;
-        start = lower.indexOf(needle, last);
+        last = at + needle.length;
+        at = lower.indexOf(needle, last);
       }
       if (last < text.length) parts.append(text.slice(last));
       node.replaceWith(parts);
@@ -50,7 +54,7 @@ export function findInContainer(root: HTMLElement, query: string): FindResult {
     index = (to + marks.length) % marks.length;
     marks[index]!.classList.add(CURRENT);
   };
-  select(0);
+  select(Math.min(Math.max(start, 1), marks.length) - 1);
 
   return {
     get count() {

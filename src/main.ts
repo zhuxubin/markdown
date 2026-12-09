@@ -1,3 +1,4 @@
+import { isMyGo } from "mygo-runtime";
 import { createApp } from "vue";
 import App from "./App.vue";
 import { diagramRenderer } from "./diagram/mermaid";
@@ -5,18 +6,38 @@ import { Docs } from "./mygo";
 import "./style.css";
 import { followSystemTheme, systemTheme } from "./theme/theme";
 import { connectFileEvents } from "./workspace/fileEvents";
-import { startSession } from "./workspace/useSession";
+import { connectOpenSources } from "./workspace/openSources";
+import { startSession, type Session } from "./workspace/session";
 import { provideWorkspace } from "./workspace/useWorkspace";
-import { createWorkspace } from "./workspace/workspace";
+import { createWorkspace, type Backend } from "./workspace/workspace";
+
+declare global {
+  interface Window {
+    /** The current Session, pulled by Go on quit (`pageSession` in session.go). */
+    currentSession?: () => Session;
+  }
+}
 
 followSystemTheme(systemTheme, document.documentElement, (theme) => {
   diagramRenderer.setTheme(theme).catch((err: unknown) => console.error("could not re-render the Diagrams", err));
 });
 
-const workspace = createWorkspace(Docs);
+// Outside MyGo (`bun run dev:web`) links open in a browser tab, and the
+// window title is the page's own.
+const backend: Backend = isMyGo()
+  ? Docs
+  : {
+      ...Docs,
+      setWindowTitle: async () => {},
+      openExternal: async (href) => void window.open(href, "_blank", "noopener"),
+    };
+const workspace = createWorkspace(backend);
 connectFileEvents(workspace);
 
-// The Session is restored before the page mounts, so files from Finder
-// (taken on mount, see openSources.ts) open after it and become active.
-const session = await startSession(workspace);
-createApp(App).use(provideWorkspace(workspace)).use(session).mount("#app");
+// The Session is restored before files from Finder are taken, so those open
+// after it and become active.
+const session = await startSession(workspace, isMyGo() ? Docs : null);
+if (isMyGo()) window.currentSession = session.snapshot;
+connectOpenSources(workspace);
+
+createApp(App).use(provideWorkspace(workspace, session)).mount("#app");

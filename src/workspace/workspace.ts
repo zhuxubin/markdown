@@ -5,13 +5,16 @@
  * state themselves.
  */
 
+import type { Doc, PathStat } from "../mygo";
+import { isMarkdownPath, type LinkTarget } from "../render/links";
+
 /** What the Workspace needs from the Go service. */
 export interface Backend {
   /** Shows the open dialog. Resolves to the chosen paths, empty if canceled. */
   pickFiles(): Promise<string[]>;
-  readDoc(path: string): Promise<{ path: string; content: string }>;
+  readDoc(path: string): Promise<Doc>;
   /** Says, for each path in order, whether it exists and whether it is a folder. */
-  statPaths(paths: string[]): Promise<{ path: string; exists: boolean; isDir: boolean }[]>;
+  statPaths(paths: string[]): Promise<PathStat[]>;
   /** Returns and clears the paths queued from Finder, the Dock or the command line. */
   takePendingOpens(): Promise<string[]>;
   /**
@@ -20,6 +23,22 @@ export interface Backend {
    * and `markRestored`.
    */
   watchDocs(paths: string[]): Promise<void>;
+  /** Sets the native window's title. */
+  setWindowTitle(title: string): Promise<void>;
+  /** Opens an http(s) or mailto link with the system's default program. */
+  openExternal(href: string): Promise<void>;
+}
+
+/** The window title while no Document is open. */
+export const APP_TITLE = "Markdown Viewer";
+
+/** How long a notice stays up, in ms. */
+export const NOTICE_MS = 4000;
+
+/** What the view does after a link was followed: scroll the Active Document to a heading, or nothing. */
+export interface FollowedLink {
+  /** The anchor id to scroll to, once the Active Document has rendered. */
+  scrollTo?: string;
 }
 
 /** What happened to a drop that the user should be told about. */
@@ -52,6 +71,8 @@ export interface WorkspaceState {
   /** The Document List, in the order the Documents were opened. */
   readonly documents: readonly Document[];
   readonly activeDocument: Document | null;
+  /** A short message for the user (a dropped folder, a broken link), or null; it clears itself. */
+  readonly notice: string | null;
 }
 
 export interface Workspace {
@@ -77,8 +98,8 @@ export interface Workspace {
   displayName(path: string): string;
   /**
    * Opens the dropped paths that are Markdown files (`.md`, `.markdown`).
-   * Other files are ignored; folders are counted so the caller can say they
-   * are not supported.
+   * Other files are ignored; if any were folders, `notice` says folders are
+   * not supported.
    */
   openDropped(paths: string[]): Promise<DropResult>;
   /**
@@ -87,6 +108,20 @@ export interface Workspace {
    * and changes nothing, when there is no such file.
    */
   openLinked(path: string): Promise<boolean>;
+  /**
+   * Follows a clicked link: an anchor in the Active Document, another local
+   * Document (opened, or switched to even if it is missing; a path not in
+   * the Document List that does not exist sets `notice`), or an external
+   * link (opened by the system). Resolves to what the view should do next
+   * in the Active Document; for a link to another Document, the anchor is
+   * kept for `takeLinkAnchor`.
+   */
+  followLink(link: LinkTarget): Promise<FollowedLink>;
+  /**
+   * The anchor a followed link asked for in the Document at `path`, once;
+   * the view takes it when that Document has rendered.
+   */
+  takeLinkAnchor(path: string): string | undefined;
   /** Opens the paths queued from Finder, the Dock or the command line. */
   openPending(): Promise<void>;
   /** Asks the user for files with the open dialog, then opens them. */
@@ -118,12 +153,16 @@ export interface Workspace {
 }
 
 export function createWorkspace(backend: Backend): Workspace {
-  let state: WorkspaceState = { documents: [], activeDocument: null };
+  let state: WorkspaceState = { documents: [], activeDocument: null, notice: null };
   const listeners = new Set<(state: WorkspaceState) => void>();
   /** Open Documents whose file changed since their content was read. */
   const stale = new Set<string>();
   const scroll = new Map<string, number>();
   let watched: string[] = [];
+  let title = APP_TITLE;
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The anchor of the last followed link to another Document, until that Document renders. */
+  let linkAnchor: { path: string; anchor: string } | undefined;
 
   function setState(next: WorkspaceState) {
     state = next;
@@ -132,6 +171,13 @@ export function createWorkspace(backend: Backend): Workspace {
       watched = paths;
       backend.watchDocs(paths).catch((err: unknown) => {
         console.error("could not watch the open Documents", err);
+      });
+    }
+    const nextTitle = next.activeDocument?.name ?? APP_TITLE;
+    if (nextTitle !== title) {
+      title = nextTitle;
+      backend.setWindowTitle(title).catch((err: unknown) => {
+        console.error("could not set the window title", err);
       });
     }
     for (const listener of listeners) listener(state);
@@ -147,9 +193,17 @@ export function createWorkspace(backend: Backend): Workspace {
     if (!old) return;
     const doc = { ...old, ...change };
     setState({
+      ...state,
       documents: state.documents.map((d) => (d === old ? doc : d)),
       activeDocument: state.activeDocument === old ? doc : state.activeDocument,
     });
+  }
+
+  /** Shows `text` as the notice for NOTICE_MS, replacing any notice already up. */
+  function notify(text: string) {
+    clearTimeout(noticeTimer);
+    setState({ ...state, notice: text });
+    noticeTimer = setTimeout(() => setState({ ...state, notice: null }), NOTICE_MS);
   }
 
   /** Reads the file of the open Document at `path` again. A failed read leaves it as it was. */
@@ -171,14 +225,27 @@ export function createWorkspace(backend: Backend): Workspace {
     else stale.add(path);
   }
 
+  async function openLinked(path: string): Promise<boolean> {
+    if (!find(path)) {
+      const [stat] = await backend.statPaths([path]);
+      if (!stat?.exists || stat.isDir) return false;
+    }
+    try {
+      await open([path]);
+    } catch {
+      return false; // removed between the check and the read
+    }
+    return state.activeDocument?.path === path;
+  }
+
   async function open(paths: string[]) {
     if (paths.length === 0) return;
-    const isOpen = (path: string) => state.documents.some((doc) => doc.path === path);
-    const toRead = [...new Set(paths)].filter((path) => !isOpen(path));
+    const toRead = [...new Set(paths)].filter((path) => !find(path));
     const read = await Promise.all(toRead.map((path) => backend.readDoc(path)));
     const documents = [...state.documents];
     for (const doc of read) {
-      if (!documents.some((d) => d.path === doc.path)) {
+      // Another open may have added it while this one was reading.
+      if (!find(doc.path)) {
         documents.push({
           path: doc.path,
           name: fileName(doc.path),
@@ -189,6 +256,7 @@ export function createWorkspace(backend: Backend): Workspace {
     }
     const last = paths[paths.length - 1]!;
     setState({
+      ...state,
       documents,
       activeDocument: documents.find((doc) => doc.path === last) ?? state.activeDocument,
     });
@@ -211,32 +279,52 @@ export function createWorkspace(backend: Backend): Workspace {
       if (index < 0) return;
       stale.delete(path);
       scroll.delete(path);
+      if (linkAnchor?.path === path) linkAnchor = undefined;
       const documents = state.documents.filter((_, i) => i !== index);
       const activeDocument =
         state.activeDocument?.path === path
           ? (documents[index] ?? documents[index - 1] ?? null)
           : state.activeDocument;
-      setState({ documents, activeDocument });
+      setState({ ...state, documents, activeDocument });
     },
     displayName(path) {
       return displayName(path, state.documents.map((d) => d.path));
     },
     async openDropped(paths) {
       const stats = await backend.statPaths(paths);
-      await open(stats.filter((s) => s.exists && !s.isDir && isMarkdown(s.path)).map((s) => s.path));
-      return { folders: stats.filter((s) => s.isDir).length };
+      await open(stats.filter((s) => s.exists && !s.isDir && isMarkdownPath(s.path)).map((s) => s.path));
+      const folders = stats.filter((s) => s.isDir).length;
+      if (folders > 0) notify("Folders aren't supported yet");
+      return { folders };
     },
-    async openLinked(path) {
-      if (!state.documents.some((d) => d.path === path)) {
-        const [stat] = await backend.statPaths([path]);
-        if (!stat?.exists || stat.isDir) return false;
+    openLinked,
+    async followLink(link) {
+      if (link.kind === "anchor") return { scrollTo: link.anchor };
+      if (link.kind === "external") {
+        await backend.openExternal(link.href).catch((err: unknown) => {
+          console.error("could not open the link", err);
+        });
+        return {};
       }
-      try {
-        await open([path]);
-      } catch {
-        return false; // removed between the check and the read
+      const path = link.path;
+      if (!path) return {};
+      if (path === state.activeDocument?.path) return { scrollTo: link.anchor };
+      // Set before opening: the Document may render before `openLinked` resolves.
+      linkAnchor = link.anchor ? { path, anchor: link.anchor } : undefined;
+      if (await openLinked(path).catch(() => false)) {
+        // A Missing Document renders nothing to scroll to.
+        if (state.activeDocument?.missing) linkAnchor = undefined;
+        return {};
       }
-      return state.activeDocument?.path === path;
+      linkAnchor = undefined;
+      notify(`Linked file not found: ${path}`);
+      return {};
+    },
+    takeLinkAnchor(path) {
+      if (linkAnchor?.path !== path) return undefined;
+      const { anchor } = linkAnchor;
+      linkAnchor = undefined;
+      return anchor;
     },
     async openPending() {
       await open(await backend.takePendingOpens());
@@ -248,7 +336,7 @@ export function createWorkspace(backend: Backend): Workspace {
       if (find(path)) await refresh(path);
     },
     markMissing(path) {
-      if (find(path) && !find(path)!.missing) update(path, { missing: true });
+      if (find(path)?.missing === false) update(path, { missing: true });
     },
     async markRestored(path) {
       if (!find(path)) return;
@@ -285,6 +373,7 @@ export function createWorkspace(backend: Backend): Workspace {
       scroll.clear();
       for (const { path, scroll: top } of saved) if (top > 0) scroll.set(path, top);
       setState({
+        ...state,
         documents,
         activeDocument: documents.find((d) => d.path === session.active) ?? documents[0] ?? null,
       });
@@ -294,10 +383,6 @@ export function createWorkspace(backend: Backend): Workspace {
       return () => listeners.delete(listener);
     },
   };
-}
-
-function isMarkdown(path: string): boolean {
-  return /\.(md|markdown)$/i.test(path);
 }
 
 function fileName(path: string): string {

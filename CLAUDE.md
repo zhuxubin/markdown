@@ -10,9 +10,10 @@ A MyGo `1.0.0-beta.9` desktop app: Go service at the root (`main.go`, `docs.go`)
 
 Layout and test seams (tests sit next to the module, named `<module>.test.ts` / `<file>_test.go`):
 
-- `src/workspace/`: the Workspace (pure TS; the Go service is injected as `Backend`). `useWorkspace.ts` is the only Vue glue
+- `src/workspace/`: the Workspace and the Session (pure TS; the Go service is injected as `Backend` / `SessionBackend`). `useWorkspace.ts` is the only Vue glue; `main.ts` wires the native event sources (`connectFileEvents`, `connectOpenSources`)
 - `src/render/`: the render pipeline (Markdown + Document path → HTML + Outline). Runs under jsdom
-- `docs.go`: the Go service bound with `mygo.Bind`. Native-only parts (dialogs, shell) sit behind interfaces so `go test` injects fakes
+- `src/view/`: DOM helpers for the content pane that are not components (`keepScroll`: holding a scroll position or a heading across re-renders). Runs under jsdom
+- `docs.go`: the Go service bound with `mygo.Bind`. Native-only parts (dialogs, shell, the window) sit behind interfaces so `go test` injects fakes
 - `src/components/`: Vue components; they only read Workspace state and call its operations
 
 Keep `mygo`, `mygo-runtime` and `mygo-cli` all at exactly `1.0.0-beta.9`, and `typescript` at `~5.9` (vue-tsc breaks on TS 7).

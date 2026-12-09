@@ -75,6 +75,11 @@ export function linkTarget(a: HTMLAnchorElement): LinkTarget | null {
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 const MARKDOWN_FILE = /\.(md|markdown)$/i;
 
+/** Whether `path` names a Markdown file (`.md`, `.markdown`, any case): one opened as a Document. */
+export function isMarkdownPath(path: string): boolean {
+  return MARKDOWN_FILE.test(path);
+}
+
 function classify(href: string | null, base: string): Omit<LinkTarget, "href"> | null {
   if (href === null) return null;
   if (href.startsWith("#")) return { kind: "anchor", anchor: decode(href.slice(1)) };
@@ -83,7 +88,7 @@ function classify(href: string | null, base: string): Omit<LinkTarget, "href"> |
   const url = localUrl(href, base);
   if (!url) return null;
   const path = decode(url.pathname);
-  if (!MARKDOWN_FILE.test(path)) return null;
+  if (!isMarkdownPath(path)) return null;
   return { kind: "document", path, anchor: url.hash ? decode(url.hash.slice(1)) : undefined };
 }
 

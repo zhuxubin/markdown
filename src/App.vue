@@ -1,86 +1,65 @@
 <script setup lang="ts">
-import { isMyGo } from "mygo-runtime";
-import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, watchEffect } from "vue";
 import DocumentList from "./components/DocumentList.vue";
 import DocumentView from "./components/DocumentView.vue";
 import FindBar from "./components/FindBar.vue";
 import OutlinePane from "./components/OutlinePane.vue";
 import PaneResizer from "./components/PaneResizer.vue";
-import { keepScroll } from "./components/keepScroll";
-import { Docs } from "./mygo";
-import { scrollToAnchor } from "./outline/outline";
+import { findAnchor, scrollToAnchor } from "./outline/outline";
 import { linkTarget } from "./render/links";
 import type { OutlineItem } from "./render/render";
-import { useSession } from "./workspace/useSession";
+import { keepScroll, type Scroller } from "./view/keepScroll";
 import { useWorkspace } from "./workspace/useWorkspace";
+import { APP_TITLE } from "./workspace/workspace";
 
-const { workspace, state } = useWorkspace();
+const { workspace, state, layout, scrolled } = useWorkspace();
 const active = computed(() => state.value.activeDocument);
 const content = ref<HTMLElement | null>(null);
+const findBar = ref<InstanceType<typeof FindBar> | null>(null);
 const outline = shallowRef<OutlineItem[]>([]);
 const shownOutline = computed(() => (active.value && !active.value.missing ? outline.value : []));
-// The pane widths are saved in the Session.
-const { layout, scrolled } = useSession();
 
+// The native title is set by the Workspace; this one is for `bun run dev:web`.
 watchEffect(() => {
-  document.title = active.value?.name ?? "Markdown Viewer";
+  document.title = active.value?.name ?? APP_TITLE;
 });
 
-// The anchor to scroll to once a Document opened from a link has rendered.
-let pendingAnchor: string | null = null;
-
-// Each Document's scroll position lives in the Workspace. It is put back on
-// switching Documents and after a re-render (a changed or restored file).
-let scroller: ReturnType<typeof keepScroll> | undefined;
-watch(content, (el) => {
-  scroller?.dispose();
-  scroller = el
-    ? keepScroll(el, (top) => {
-        const doc = active.value;
-        if (doc && !doc.missing) {
-          workspace.setScroll(doc.path, top);
-          scrolled();
-        }
-      })
-    : undefined;
-  // The Active Document restored from the Session goes back to where it was.
-  const doc = active.value;
-  if (doc && !doc.missing) scroller?.restore(workspace.scrollOf(doc.path));
-});
-watch(
-  [() => active.value?.path, () => active.value?.content, () => active.value?.missing],
-  () => {
-    const doc = active.value;
-    if (doc?.missing) pendingAnchor = null; // nothing rendered to scroll to
-    // A pending anchor (a followed link) scrolls once the render is in place.
-    if (doc && !doc.missing && pendingAnchor === null) scroller?.restore(workspace.scrollOf(doc.path));
-  },
-  { flush: "post" },
-);
-onBeforeUnmount(() => scroller?.dispose());
-
-const linkNotice = ref("");
-let linkNoticeTimer: ReturnType<typeof setTimeout> | undefined;
-onBeforeUnmount(() => clearTimeout(linkNoticeTimer));
-
-function showLinkNotice(text: string) {
-  linkNotice.value = text;
-  clearTimeout(linkNoticeTimer);
-  linkNoticeTimer = setTimeout(() => (linkNotice.value = ""), 4000);
-}
-
-function onRendered() {
-  if (pendingAnchor === null || !content.value) return;
-  // The anchor wins over the restored scroll position for this render: it
-  // becomes the saved position, so a restore in either order lands there.
-  scrollToAnchor(content.value, pendingAnchor, "auto");
-  pendingAnchor = null;
+/** Records where the Active Document is scrolled, for switching back and for the Session. */
+function saveScroll(top: number) {
   const doc = active.value;
   if (doc && !doc.missing) {
-    const top = content.value.scrollTop;
     workspace.setScroll(doc.path, top);
     scrolled();
-    scroller?.restore(top);
+  }
+}
+
+// Each Document's scroll position lives in the Workspace and is put back
+// after every render of it. Created on the first render, which can come
+// before this component has mounted.
+let scroller: Scroller | undefined;
+/** The Document the scroller's current pin belongs to. */
+let pinnedPath: string | undefined;
+onBeforeUnmount(() => scroller?.dispose());
+
+function onRendered() {
+  const doc = active.value;
+  const el = content.value;
+  findBar.value?.refresh();
+  if (!doc || doc.missing || !el) return;
+  scroller ??= keepScroll(el, saveScroll);
+  const anchor = workspace.takeLinkAnchor(doc.path);
+  if (anchor !== undefined) {
+    // A followed link: hold its heading at the top while Diagrams above it draw.
+    scroller.pin(() => findAnchor(el, anchor));
+    pinnedPath = doc.path;
+  } else if (scroller.settling && pinnedPath === doc.path) {
+    // A re-render (a lazily loaded language) while settling: keep the same pin.
+    scroller.reapply();
+  } else {
+    // A switch, a changed file, or a re-render: back to the saved position,
+    // which was never a clamped one.
+    scroller.restore(workspace.scrollOf(doc.path));
+    pinnedPath = doc.path;
   }
 }
 
@@ -92,34 +71,8 @@ async function onContentClick(event: MouseEvent) {
   event.preventDefault();
   const target = linkTarget(a);
   if (!target) return;
-  if (target.kind === "anchor") {
-    if (target.anchor) scrollToAnchor(content.value, target.anchor);
-  } else if (target.kind === "external") {
-    openExternal(target.href);
-  } else if (target.path) {
-    await followDocumentLink(target.path, target.anchor);
-  }
-}
-
-async function followDocumentLink(path: string, anchor: string | undefined) {
-  if (path === active.value?.path) {
-    if (anchor && content.value) scrollToAnchor(content.value, anchor);
-    return;
-  }
-  pendingAnchor = anchor ?? null;
-  const opened = await workspace.openLinked(path).catch(() => false);
-  if (!opened) {
-    pendingAnchor = null;
-    showLinkNotice(`找不到链接的文件：${path}`);
-  }
-}
-
-function openExternal(href: string) {
-  if (!isMyGo()) {
-    window.open(href, "_blank", "noopener");
-    return;
-  }
-  Docs.openExternal(href).catch((err: unknown) => console.error("could not open the link", err));
+  const { scrollTo } = await workspace.followLink(target);
+  if (scrollTo && content.value) scrollToAnchor(content.value, scrollTo);
 }
 
 function open() {
@@ -136,10 +89,10 @@ function open() {
       <PaneResizer v-model="layout.sidebarWidth" side="right" />
     </aside>
     <main ref="content" class="content" @click="onContentClick">
-      <FindBar :root="content" :document="active" />
-      <p v-if="linkNotice" class="link-notice" role="status">{{ linkNotice }}</p>
+      <FindBar ref="findBar" :root="content" :document="active" />
+      <p v-if="state.notice" class="notice" role="status">{{ state.notice }}</p>
       <div v-if="active?.missing" class="empty missing-notice">
-        <p>文件已不存在</p>
+        <p>File not found</p>
         <p class="path">{{ active.path }}</p>
       </div>
       <DocumentView

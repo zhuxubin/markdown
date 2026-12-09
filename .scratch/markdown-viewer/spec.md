@@ -106,6 +106,7 @@
 - **Session 持久化时机**：**Document List**、**Active Document** 或栏宽变化时节流保存；滚动位置节流保存；退出前再强制保存一次。
 - **平台**：v1 只做 macOS，但代码里不写只能在 macOS 上运行的逻辑（Windows 上自定义协议的地址形式不同，留待以后适配）。
 - **打包**：`mygo build` 产出 `.app` 和 DMG；`mygo.config.ts` 里声明 `fileAssociations`，扩展名为 `md`、`markdown`。
+- **指向 Missing Document 的链接**：链接指向的路径已在 **Document List** 中时，即使它是 Missing Document，也直接激活它并显示丢失提示；“找不到链接的文件”的提示只用于不在列表中的路径。
 
 ## Testing Decisions
 

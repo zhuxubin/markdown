@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { createWorkspace, type Backend, type Workspace } from "./workspace";
+import { describe, expect, it, vi } from "vitest";
+import type { LinkTarget } from "../render/links";
+import { createWorkspace, NOTICE_MS, type Backend, type Workspace } from "./workspace";
 
 /**
  * An in-memory Backend: a fake disk, the paths the open dialog will return,
@@ -20,6 +21,8 @@ function fakeBackend(
       })),
     takePendingOpens: async () => pending.splice(0),
     watchDocs: async () => {},
+    setWindowTitle: async () => {},
+    openExternal: async () => {},
     readDoc: async (path) => {
       const content = files[path];
       if (content === undefined) throw new Error(`no such file: ${path}`);
@@ -195,6 +198,29 @@ describe("Workspace", () => {
       expect(paths(workspace)).toEqual(["/a.md"]);
       expect(result).toEqual({ folders: 2 });
     });
+
+    it("tells the user folders are not supported, for a while", async () => {
+      vi.useFakeTimers();
+      try {
+        const workspace = createWorkspace(fakeBackend({}, [], { folders: ["/notes"] }));
+
+        await workspace.openDropped(["/notes"]);
+        expect(workspace.state.notice).toBe("Folders aren't supported yet");
+        await vi.advanceTimersByTimeAsync(NOTICE_MS);
+
+        expect(workspace.state.notice).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("says nothing when no folder was dropped", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a" }));
+
+      await workspace.openDropped(["/a.md"]);
+
+      expect(workspace.state.notice).toBeNull();
+    });
   });
 
   it("opens the paths queued from Finder, the Dock or the command line", async () => {
@@ -270,6 +296,68 @@ describe("Workspace", () => {
       expect(await workspace.openLinked("/n/b.md")).toBe(true);
 
       expect(workspace.state.activeDocument?.content).toBe("two");
+    });
+  });
+
+  describe("following a clicked link", () => {
+    const doc = (path: string, anchor?: string): LinkTarget => ({ kind: "document", path, anchor, href: "" });
+
+    it("scrolls to an anchor in the Active Document", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/n/a.md": "a" }));
+      await workspace.open(["/n/a.md"]);
+
+      expect(await workspace.followLink({ kind: "anchor", anchor: "usage", href: "#usage" })).toEqual({
+        scrollTo: "usage",
+      });
+      expect(await workspace.followLink(doc("/n/a.md", "intro"))).toEqual({ scrollTo: "intro" });
+      expect(paths(workspace)).toEqual(["/n/a.md"]);
+    });
+
+    it("opens a linked Document and keeps its anchor for when it has rendered", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/n/a.md": "a", "/n/b.md": "b" }));
+      await workspace.open(["/n/a.md"]);
+
+      const followed = await workspace.followLink(doc("/n/b.md", "setup"));
+
+      expect(followed).toEqual({});
+      expect(workspace.state.activeDocument?.path).toBe("/n/b.md");
+      expect(workspace.takeLinkAnchor("/n/a.md")).toBeUndefined();
+      expect(workspace.takeLinkAnchor("/n/b.md")).toBe("setup");
+      expect(workspace.takeLinkAnchor("/n/b.md")).toBeUndefined();
+    });
+
+    it("tells the user when the linked file does not exist", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/n/a.md": "a" }));
+      await workspace.open(["/n/a.md"]);
+
+      const followed = await workspace.followLink(doc("/n/gone.md", "setup"));
+
+      expect(followed).toEqual({});
+      expect(workspace.state.notice).toBe("Linked file not found: /n/gone.md");
+      expect(workspace.state.activeDocument?.path).toBe("/n/a.md");
+      expect(workspace.takeLinkAnchor("/n/gone.md")).toBeUndefined();
+    });
+
+    it("switches to a linked Document that is in the list but missing, without a notice", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/n/a.md": "a", "/n/b.md": "b" }));
+      await workspace.open(["/n/b.md", "/n/a.md"]);
+      workspace.markMissing("/n/b.md");
+
+      await workspace.followLink(doc("/n/b.md", "setup"));
+
+      expect(workspace.state.activeDocument).toMatchObject({ path: "/n/b.md", missing: true });
+      expect(workspace.state.notice).toBeNull();
+      expect(workspace.takeLinkAnchor("/n/b.md")).toBeUndefined();
+    });
+
+    it("opens an external link through the backend", async () => {
+      const opened: string[] = [];
+      const backend = { ...fakeBackend({}), openExternal: async (href: string) => void opened.push(href) };
+      const workspace = createWorkspace(backend);
+
+      expect(await workspace.followLink({ kind: "external", href: "https://example.com" })).toEqual({});
+
+      expect(opened).toEqual(["https://example.com"]);
     });
   });
 
@@ -380,6 +468,34 @@ describe("Workspace", () => {
       await workspace.fileChanged("/x.md");
 
       expect(workspace.state).toBe(before);
+    });
+  });
+
+  describe("window title", () => {
+    function titled(files: Record<string, string>) {
+      const titles: string[] = [];
+      const backend = { ...fakeBackend(files), setWindowTitle: async (t: string) => void titles.push(t) };
+      return { workspace: createWorkspace(backend), titles };
+    }
+
+    it("titles the window with the Active Document's file name as it changes", async () => {
+      const { workspace, titles } = titled({ "/n/a.md": "a", "/n/b.md": "b" });
+
+      await workspace.open(["/n/a.md", "/n/b.md"]);
+      await workspace.activate("/n/a.md");
+      workspace.setScroll("/n/a.md", 10);
+      await workspace.fileChanged("/n/b.md");
+
+      expect(titles).toEqual(["b.md", "a.md"]);
+    });
+
+    it("titles the window with the app name once no Document is open", async () => {
+      const { workspace, titles } = titled({ "/n/a.md": "a" });
+      await workspace.open(["/n/a.md"]);
+
+      workspace.close("/n/a.md");
+
+      expect(titles).toEqual(["a.md", "Markdown Viewer"]);
     });
   });
 
