@@ -1,5 +1,6 @@
 import type { DiagramRendererDeps, DiagramTheme, RenderDiagram } from "./diagramRenderer";
 import { createDiagramRenderer } from "./diagramRenderer";
+import { systemTheme } from "../theme/theme";
 
 const MERMAID_THEME: Record<DiagramTheme, "default" | "dark"> = { light: "default", dark: "dark" };
 
@@ -39,14 +40,10 @@ const observeVisible: DiagramRendererDeps["observe"] = (onVisible) => {
   return io;
 };
 
-function systemTheme(): DiagramTheme {
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-/** The app's one Diagram renderer. Ticket 09 calls `diagramRenderer.setTheme`. */
+/** The app's one Diagram renderer. `main.ts` calls `setTheme` when the system theme switches. */
 export const diagramRenderer = createDiagramRenderer({
   render: mermaidRender,
   observe: observeVisible,
   copy: (text) => navigator.clipboard.writeText(text),
-  theme: systemTheme(),
+  theme: systemTheme.current(),
 });
