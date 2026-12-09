@@ -1,0 +1,170 @@
+---
+title: This front-matter must not render
+tags: [fixture]
+---
+
+# Kitchen sink
+
+Manual-check fixture for the Markdown viewer. Open it with `bun run dev`, and use the checklist at the end.
+
+## GFM
+
+**bold**, *italic*, ~~strike~~, `inline code`, an autolink https://example.com, and a footnote[^1].
+
+| Left | Center | Right |
+| :--- | :----: | ----: |
+| a    |   b    |     c |
+
+- [x] done task
+- [ ] open task
+
+> A blockquote with a [link to a heading in this Document](#diagrams).
+
+<details><summary>Inline HTML (kept)</summary><kbd>⌘</kbd> + <kbd>F</kbd></details>
+
+<img src="x" onerror="alert('this script must be sanitized away')">
+
+[^1]: The footnote text.
+
+## Code
+
+```ts
+const greet = (name: string): string => `hello ${name}`;
+```
+
+```go
+func main() { fmt.Println("eager language") }
+```
+
+```rust
+fn main() { println!("lazy-loaded language"); }
+```
+
+```
+plain text, no language
+```
+
+## Images
+
+Relative: ![relative](./img/sample.svg)
+
+Missing (shows as broken, nothing crashes): ![missing](./img/nope.png)
+
+## Links
+
+- [Anchor in this Document](#gfm)
+- [Another Document](./linked.md)
+- [Another Document at a heading](./linked.md#target-heading)
+- [A Document that does not exist](./does-not-exist.md) → shows the "Linked file not found" notice
+- [External link](https://mygo.run) → opens in the system browser
+
+## Diagrams
+
+```mermaid
+flowchart LR
+  A[Open] --> B{Markdown?}
+  B -- yes --> C[Render]
+  B -- no --> D[Ignore]
+```
+
+```mermaid
+sequenceDiagram
+  Page->>Go: ReadDoc(path)
+  Go-->>Page: Doc
+```
+
+```mermaid
+classDiagram
+  Workspace --> Backend
+  class Workspace { +open(paths) +activate(path) }
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> Open
+  Open --> Missing: file deleted
+  Missing --> Open: file restored
+```
+
+```mermaid
+erDiagram
+  SESSION ||--o{ DOCUMENT : holds
+```
+
+```mermaid
+gantt
+  title Build
+  dateFormat YYYY-MM-DD
+  section Tickets
+  Skeleton :a1, 2026-12-09, 1d
+  Diagrams :after a1, 1d
+```
+
+```mermaid
+pie title Languages
+  "TypeScript" : 60
+  "Go" : 40
+```
+
+```mermaid
+mindmap
+  root((Viewer))
+    Document List
+    Outline
+    Diagram
+```
+
+```mermaid
+timeline
+  2026-09 : MyGo created
+  2026-12 : Viewer v1
+```
+
+```mermaid
+quadrantChart
+  x-axis Low effort --> High effort
+  y-axis Low value --> High value
+  Find: [0.3, 0.6]
+  Diagrams: [0.7, 0.9]
+```
+
+```mermaid
+gitGraph
+  commit
+  branch feat
+  commit
+  checkout main
+  merge feat
+```
+
+A broken Diagram (shows the error and the source in place; the rest of the page still renders):
+
+```mermaid
+flowchart LR
+  A --> 
+```
+
+## Outline depth
+
+### Level 3
+
+#### Level 4
+
+##### Level 5 (gets an id, not in the Outline)
+
+## Duplicate
+
+## Duplicate
+
+## Manual checklist
+
+1. Front-matter hidden; GFM table, tasks, footnote render; no alert fired.
+2. Code is highlighted; `rust` appears plain, then highlights a moment later.
+3. Every Diagram above renders; the broken one shows its error. Click one: zoom with the wheel, drag to pan, Esc to close. Copy works.
+4. The Outline shows H1–H4, folds, scrolls smoothly on click, and highlights the heading you are reading.
+5. Each link in *Links* does what it says; `linked.md#target-heading` lands on the heading.
+6. Cmd+F "diagram": matches are highlighted, Enter steps through them, and none match inside a drawn Diagram.
+7. Edit this file in another editor and save: it re-renders and keeps the scroll position.
+8. Toggle the system light/dark mode: the UI, code and Diagrams follow.
+9. Quit and relaunch: the Document List, the Active Document and the scroll position come back.
+10. The window title shows the Active Document's file name.

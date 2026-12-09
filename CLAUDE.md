@@ -2,13 +2,12 @@
 
 A MyGo `1.0.0-beta.9` desktop app: Go service at the root (`main.go`, `docs.go`), Vue 3 + Vite + TypeScript frontend in `src/`. Run commands from the repo root; Go needs `GOTOOLCHAIN=auto` (the default).
 
-- `bun run dev`: run the app with Go rebuilds and Vite HMR (`bun run dev:web` for the page alone in a browser)
-- `bun run test`: Vitest. `go test ./...`: Go service tests
-- `bun run typecheck`: `vue-tsc --noEmit`
-- `bun run build`: `.app` + DMG in `build/` (`bun run build -skip-dmg` to skip the DMG). `bun run build:web`: typecheck + `vite build` only
-- `bun run generate`: regenerate `src/mygo.ts` (the typed Go client; never edit it, commit it) after changing the Go service
+- `bun run check`: every gate (typecheck, boundary check, stylelint, Vitest, `go vet`, `go test`, `vite build`); the pre-commit hook runs it. Other commands are in `package.json` scripts
+- `bun run generate` after changing the Go service: regenerates `src/mygo.ts` (the typed Go client; commit it, never hand-edit it)
+- Before using a MyGo API, read `docs/mygo-api.md` (verified beta.9 signatures and gotchas)
+- Manual GUI check: open `fixtures/kitchen-sink.md` in `bun run dev` and follow its checklist
 
-Layout and test seams (tests sit next to the module, named `<module>.test.ts` / `<file>_test.go`):
+Layout and test seams (tests sit next to the module, named `<module>.test.ts` / `<file>_test.go`). The two import boundaries below are enforced by `scripts/check-boundaries.ts`:
 
 - `src/workspace/`: the Workspace and the Session (pure TS; the Go service is injected as `Backend` / `SessionBackend`). `useWorkspace.ts` is the only Vue glue; `main.ts` wires the native event sources (`connectFileEvents`, `connectOpenSources`)
 - `src/render/`: the render pipeline (Markdown + Document path → HTML + Outline). Runs under jsdom

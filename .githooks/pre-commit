@@ -1,0 +1,14 @@
+#!/bin/sh
+# Installed by `bun install` (the `prepare` script sets core.hooksPath=.githooks).
+set -e
+
+# Refuse staged files over 1 MB (build output such as the `go build` binary).
+limit=1048576
+big=$(git diff --cached --name-only --diff-filter=AM -z | xargs -0 -I{} sh -c 'f="{}"; [ -f "$f" ] && [ $(wc -c < "$f") -gt '"$limit"' ] && echo "$f"' || true)
+if [ -n "$big" ]; then
+  echo "pre-commit: files over 1 MB are staged; add them to .gitignore instead:" >&2
+  echo "$big" | sed 's/^/  /' >&2
+  exit 1
+fi
+
+bun run check

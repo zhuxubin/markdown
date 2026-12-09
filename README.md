@@ -19,11 +19,13 @@ Run these from the repo root.
 | Command | What it does |
 | --- | --- |
 | `bun run dev` | Runs the app with Go rebuilds and Vite HMR (`bun run dev:web` serves the page alone in a browser) |
+| `bun run check` | Every gate: typecheck, boundary check, stylelint, Vitest, `go vet`, `go test`, `vite build`. The pre-commit hook (installed by `bun install`) runs it |
 | `bun run test` | Vitest (frontend) |
 | `go test ./...` | Go service tests |
 | `bun run typecheck` | `vue-tsc --noEmit` |
 | `bun run build` | Builds the `.app` and the DMG into `build/darwin-<arch>/` (`bun run build -skip-dmg` skips the DMG) |
 | `bun run build:web` | Typecheck + `vite build` only |
+| `fixtures/kitchen-sink.md` | Open it in the app for the manual GUI checklist |
 | `bun run generate` | Regenerates `src/mygo.ts`, the typed Go client, after you change the Go service (commit it; never edit it by hand) |
 
 ## Packaging
