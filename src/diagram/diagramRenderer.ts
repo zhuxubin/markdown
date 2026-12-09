@@ -161,10 +161,26 @@ function flash(button: HTMLButtonElement, text: string): void {
   setTimeout(() => (button.textContent = original), 1500);
 }
 
+const MIN_SCALE = 0.1;
+const MAX_SCALE = 20;
+const ZOOM_STEP = 1.25;
+
+const clampScale = (scale: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+
+function viewerButton(className: string, text: string, title: string): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.textContent = text;
+  button.title = title;
+  return button;
+}
+
 /**
  * The zoom viewer: a full-window layer with a copy of the SVG. Wheel zooms
- * around the pointer, dragging pans, the reset button restores the fit, Esc or
- * a click on the backdrop closes it.
+ * around the pointer, the −/+ buttons step the zoom around the centre, dragging
+ * pans, the reset button restores the fit, Esc or a click on the backdrop closes
+ * it.
  */
 function openViewer(svg: SVGSVGElement): void {
   document.querySelector(".diagram-viewer")?.remove();
@@ -179,11 +195,14 @@ function openViewer(svg: SVGSVGElement): void {
   copy.removeAttribute("width");
   copy.removeAttribute("height");
   stage.append(copy);
-  const reset = document.createElement("button");
-  reset.type = "button";
-  reset.className = "diagram-viewer-reset";
-  reset.textContent = "Reset";
-  viewer.append(stage, reset);
+
+  const controls = document.createElement("div");
+  controls.className = "diagram-viewer-controls";
+  const zoomOut = viewerButton("diagram-viewer-zoom-out", "−", "Zoom out");
+  const reset = viewerButton("diagram-viewer-reset", "Reset", "Reset zoom");
+  const zoomIn = viewerButton("diagram-viewer-zoom-in", "+", "Zoom in");
+  controls.append(zoomOut, reset, zoomIn);
+  viewer.append(stage, controls);
 
   let scale = 1;
   let x = 0;
@@ -191,11 +210,26 @@ function openViewer(svg: SVGSVGElement): void {
   const apply = () => (stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`);
   apply();
 
+  // The stage scales around its centre, so stepping the scale alone zooms about
+  // the middle of the window.
+  const step = (factor: number) => {
+    scale = clampScale(scale * factor);
+    apply();
+  };
+  zoomIn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    step(ZOOM_STEP);
+  });
+  zoomOut.addEventListener("click", (event) => {
+    event.stopPropagation();
+    step(1 / ZOOM_STEP);
+  });
+
   viewer.addEventListener(
     "wheel",
     (event) => {
       event.preventDefault();
-      const next = Math.min(20, Math.max(0.1, scale * Math.exp(-event.deltaY * 0.002)));
+      const next = clampScale(scale * Math.exp(-event.deltaY * 0.002));
       // Keep the point under the pointer fixed; the stage scales around its centre.
       const rect = viewer.getBoundingClientRect();
       const px = event.clientX - rect.left - rect.width / 2 - x;
@@ -211,7 +245,8 @@ function openViewer(svg: SVGSVGElement): void {
   let drag: { startX: number; startY: number; x: number; y: number } | null = null;
   let dragged = false;
   viewer.addEventListener("pointerdown", (event) => {
-    if (event.target === reset) return;
+    // The control bar is a group of buttons, not a grab handle.
+    if (controls.contains(event.target as Node)) return;
     drag = { startX: event.clientX, startY: event.clientY, x, y };
     dragged = false;
     viewer.setPointerCapture?.(event.pointerId);

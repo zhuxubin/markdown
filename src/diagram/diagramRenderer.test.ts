@@ -170,4 +170,40 @@ describe("Diagram renderer", () => {
     document.querySelector<HTMLElement>(".diagram-viewer")!.click();
     expect(document.querySelector(".diagram-viewer")).toBeNull();
   });
+
+  it("zooms in and out by the viewer's buttons, and stays open", async () => {
+    const { renderer, visibility } = setup();
+    const { root, diagrams } = page(mermaid("graph TD; A-->B"));
+    renderer.attach(root);
+    visibility.show(diagrams.at(0)!);
+    await flush();
+
+    diagrams.at(0)!.querySelector<HTMLElement>(".diagram-svg")!.click();
+    const viewer = document.querySelector<HTMLElement>(".diagram-viewer")!;
+    const stage = viewer.querySelector<HTMLElement>(".diagram-viewer-stage")!;
+    const zoomIn = viewer.querySelector<HTMLButtonElement>(".diagram-viewer-zoom-in")!;
+    const zoomOut = viewer.querySelector<HTMLButtonElement>(".diagram-viewer-zoom-out")!;
+    const scaleOf = () => Number(/scale\(([\d.]+)\)/.exec(stage.style.transform)![1]);
+
+    zoomIn.click();
+    expect(scaleOf()).toBeCloseTo(1.25);
+    zoomIn.click();
+    expect(scaleOf()).toBeCloseTo(1.5625);
+    expect(document.querySelector(".diagram-viewer")).not.toBeNull();
+
+    zoomOut.click();
+    zoomOut.click();
+    zoomOut.click();
+    expect(scaleOf()).toBeCloseTo(0.8);
+    expect(stage.style.transform).toMatch(/^translate\(0px(, 0px)?\)/);
+
+    // The buttons clamp at the same range as the wheel.
+    for (let i = 0; i < 40; i++) zoomIn.click();
+    expect(scaleOf()).toBeCloseTo(20);
+    for (let i = 0; i < 40; i++) zoomOut.click();
+    expect(scaleOf()).toBeCloseTo(0.1);
+
+    viewer.querySelector<HTMLButtonElement>(".diagram-viewer-reset")!.click();
+    expect(scaleOf()).toBe(1);
+  });
 });

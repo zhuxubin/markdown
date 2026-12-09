@@ -2,6 +2,7 @@ import { isMyGo } from "mygo-runtime";
 import { createApp } from "vue";
 import App from "./App.vue";
 import { diagramRenderer } from "./diagram/mermaid";
+import "./diagram/diagram.css";
 import { Docs } from "./mygo";
 import "./style.css";
 import { followSystemTheme, systemTheme } from "./theme/theme";

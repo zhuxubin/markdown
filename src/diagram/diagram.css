@@ -54,7 +54,7 @@
 }
 
 .diagram-toolbar button,
-.diagram-viewer-reset {
+.diagram-viewer-controls button {
   font: inherit;
   font-size: 12px;
   padding: 2px 8px;
@@ -94,8 +94,10 @@
   height: 100%;
 }
 
-.diagram-viewer-reset {
+.diagram-viewer-controls {
   position: absolute;
   top: 12px;
   right: 12px;
+  display: flex;
+  gap: 6px;
 }
