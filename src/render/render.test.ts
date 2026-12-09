@@ -67,7 +67,73 @@ describe("renderDocument", () => {
     expect(root.querySelector("p code")?.textContent).toBe("code");
   });
 
-  it("returns an empty Outline for now", () => {
-    expect(render("# Title").outline).toEqual([]);
+  describe("Outline", () => {
+    it("lists H1–H4 headings with level, text and an id that matches the heading in the HTML", () => {
+      const { outline, root } = render("# Title\n\n## Getting started\n\n### Install\n\n#### Details");
+
+      expect(outline).toEqual([
+        { level: 1, text: "Title", id: "title" },
+        { level: 2, text: "Getting started", id: "getting-started" },
+        { level: 3, text: "Install", id: "install" },
+        { level: 4, text: "Details", id: "details" },
+      ]);
+      expect([...root.querySelectorAll("h1, h2, h3, h4")].map((h) => h.id)).toEqual(
+        outline.map((item) => item.id),
+      );
+    });
+
+    it("leaves H5 and H6 out of the Outline but still gives them ids", () => {
+      const { outline, root } = render("# Top\n\n##### Five\n\n###### Six");
+
+      expect(outline.map((item) => item.text)).toEqual(["Top"]);
+      expect(root.querySelector("h5")?.id).toBe("five");
+      expect(root.querySelector("h6")?.id).toBe("six");
+    });
+
+    it("adds a number suffix to repeated headings", () => {
+      const { outline, root } = render("## Usage\n\n## Usage\n\n### Usage");
+
+      expect(outline.map((item) => item.id)).toEqual(["usage", "usage-1", "usage-2"]);
+      expect([...root.querySelectorAll("h2, h3")].map((h) => h.id)).toEqual(["usage", "usage-1", "usage-2"]);
+    });
+
+    it("does not reuse a suffixed id that a heading already took", () => {
+      const { outline } = render("## A 1\n\n## A\n\n## A");
+
+      expect(outline.map((item) => item.id)).toEqual(["a-1", "a", "a-2"]);
+    });
+
+    it("shows only the plain text of headings with inline code, links or emphasis", () => {
+      const { outline } = render("## Use `npm` with [the *docs*](https://example.com) and **care** &amp; ~~speed~~");
+
+      expect(outline[0]).toEqual({
+        level: 2,
+        text: "Use npm with the docs and care & speed",
+        id: "use-npm-with-the-docs-and-care--speed",
+      });
+    });
+
+    it("keeps non-Latin letters in ids", () => {
+      const { outline, root } = render("## 安装 指南");
+
+      expect(outline[0]?.id).toBe("安装-指南");
+      expect(root.querySelector("h2")?.id).toBe("安装-指南");
+    });
+
+    it("gives each render its own id counter", () => {
+      renderDocument("# Same", DOC_PATH);
+
+      expect(render("# Same").outline[0]?.id).toBe("same");
+    });
+
+    it("gives headings with no usable text a fallback id", () => {
+      const { outline } = render("## !!!\n\n## ?");
+
+      expect(outline.map((item) => item.id)).toEqual(["heading", "heading-1"]);
+    });
+
+    it("is empty when the Document has no headings", () => {
+      expect(render("Just a paragraph.").outline).toEqual([]);
+    });
   });
 });
