@@ -2,11 +2,13 @@
 import { computed, ref, watchEffect } from "vue";
 import DocumentList from "./components/DocumentList.vue";
 import DocumentView from "./components/DocumentView.vue";
+import FindBar from "./components/FindBar.vue";
 import PaneResizer from "./components/PaneResizer.vue";
 import { useWorkspace } from "./workspace/useWorkspace";
 
 const { workspace, state } = useWorkspace();
 const active = computed(() => state.value.activeDocument);
+const content = ref<HTMLElement | null>(null);
 const sidebarWidth = ref(220);
 
 watchEffect(() => {
@@ -26,7 +28,8 @@ function open() {
       <DocumentList @open="open" />
       <PaneResizer v-model="sidebarWidth" side="right" />
     </aside>
-    <main class="content">
+    <main ref="content" class="content">
+      <FindBar :root="content" :document="active" />
       <DocumentView v-if="active" :key="active.path" :document="active" />
       <div v-else class="empty">
         <p>No Document open. Open a Markdown file or drop one here.</p>
