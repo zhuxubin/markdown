@@ -1,6 +1,7 @@
 import { footnote } from "@mdit/plugin-footnote";
 import { tasklist } from "@mdit/plugin-tasklist";
 import MarkdownIt from "markdown-it";
+import { diagramFence } from "./diagramFence";
 
 /** One entry of a Document's Outline. */
 export interface OutlineItem {
@@ -18,7 +19,7 @@ export interface RenderResult {
 
 // GFM: tables and strikethrough are built in; linkify gives autolinks.
 // HTML stays off until sanitizing lands (ticket 03).
-const md = new MarkdownIt({ linkify: true }).use(tasklist).use(footnote);
+const md = new MarkdownIt({ linkify: true }).use(tasklist).use(footnote).use(diagramFence);
 
 /**
  * Turns a Document's Markdown source into HTML and Outline data.

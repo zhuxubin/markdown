@@ -67,6 +67,25 @@ describe("renderDocument", () => {
     expect(root.querySelector("p code")?.textContent).toBe("code");
   });
 
+  it("turns a mermaid block into a Diagram placeholder that keeps its source", () => {
+    const source = "flowchart LR\n  A[<b>x</b> & y] --> B";
+    const { root } = render("Before\n\n```mermaid\n" + source + "\n```\n\nAfter");
+
+    const diagrams = [...root.querySelectorAll(".diagram")];
+    expect(diagrams).toHaveLength(1);
+    expect(diagrams.at(0)!.querySelector(".diagram-source")?.textContent).toBe(source + "\n");
+    // The source stays text: no element is parsed out of it.
+    expect(diagrams.at(0)!.querySelector("b")).toBeNull();
+    expect(root.querySelector("pre > code")).toBeNull();
+  });
+
+  it("leaves other code blocks alone", () => {
+    const { root } = render("```js\nlet a = 1;\n```");
+
+    expect(root.querySelector(".diagram")).toBeNull();
+    expect(root.querySelector("pre > code")?.textContent).toBe("let a = 1;\n");
+  });
+
   it("returns an empty Outline for now", () => {
     expect(render("# Title").outline).toEqual([]);
   });

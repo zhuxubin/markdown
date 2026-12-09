@@ -1,0 +1,101 @@
+/* Diagrams: placeholder, rendered SVG, error state, and the zoom viewer. */
+.diagram {
+  position: relative;
+  margin: 1em 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-height: 48px;
+}
+
+.diagram-source {
+  margin: 0;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  color: var(--muted);
+  white-space: pre;
+}
+
+/* Once drawn, the source stays in the DOM (copy, re-render) but is hidden. */
+.diagram-rendered > .diagram-source {
+  display: none;
+}
+
+.diagram-svg {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+  cursor: zoom-in;
+}
+
+.diagram-error {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  color: #d1242f;
+  background: color-mix(in srgb, #d1242f 10%, transparent);
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+
+.diagram-toolbar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 1;
+}
+
+.diagram:hover > .diagram-toolbar,
+.diagram-toolbar:focus-within {
+  opacity: 1;
+}
+
+.diagram-toolbar button,
+.diagram-viewer-reset {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.diagram-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  cursor: grab;
+  touch-action: none;
+}
+
+.diagram-viewer.dragging {
+  cursor: grabbing;
+}
+
+.diagram-viewer-stage {
+  width: 90vw;
+  height: 90vh;
+  display: grid;
+  place-items: center;
+  transform-origin: center;
+}
+
+.diagram-viewer-stage svg {
+  width: 100%;
+  height: 100%;
+}
+
+.diagram-viewer-reset {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
