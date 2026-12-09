@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] MyGo 版本锁定在 `v1.0.0-beta.9`，`bun run dev` 可以启动应用并支持热更新
-- [ ] 前端用 Vue 3，界面有三栏的外壳：左栏、内容区、右栏占位
-- [ ] Go 服务通过绑定暴露“弹出打开对话框”和“读取文档”两个方法，并生成类型化的 TS 客户端
-- [ ] 选中一个 `.md` 后，内容区按 GFM 正确渲染标题、列表、表格、任务列表、删除线、自动链接、脚注、引用和行内代码
-- [ ] 窗口标题显示 Active Document 的文件名
-- [ ] 渲染管线是独立模块，接口是“Markdown 原文 + 文档路径 → HTML + Outline 数据”，后者此时可以先返回空
-- [ ] Workspace 是独立的纯 TS 模块，Go 后端作为接口注入
-- [ ] Vitest 能运行渲染管线和 Workspace 的测试，`go test` 能运行 Go 服务层的测试，三条边界各至少有一个通过的测试
+- [ ] MyGo 版本锁定在 `v1.0.0-beta.9`，`bun run dev` 可以启动应用并支持热更新 (needs manual check)
+- [ ] 前端用 Vue 3，界面有三栏的外壳：左栏、内容区、右栏占位 (needs manual check)
+- [x] Go 服务通过绑定暴露“弹出打开对话框”和“读取文档”两个方法，并生成类型化的 TS 客户端
+- [x] 选中一个 `.md` 后，内容区按 GFM 正确渲染标题、列表、表格、任务列表、删除线、自动链接、脚注、引用和行内代码
+- [ ] 窗口标题显示 Active Document 的文件名 (needs manual check)
+- [x] 渲染管线是独立模块，接口是“Markdown 原文 + 文档路径 → HTML + Outline 数据”，后者此时可以先返回空
+- [x] Workspace 是独立的纯 TS 模块，Go 后端作为接口注入
+- [x] Vitest 能运行渲染管线和 Workspace 的测试，`go test` 能运行 Go 服务层的测试，三条边界各至少有一个通过的测试
