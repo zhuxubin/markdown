@@ -42,7 +42,7 @@ let nextId = 0;
 
 export function createDiagramRenderer(deps: DiagramRendererDeps): DiagramRenderer {
   let theme = deps.theme;
-  /** Diagrams that have been drawn (or failed), per attached root. */
+  /** Diagrams in attached roots that have been drawn (or failed); setTheme redraws these. */
   const drawn = new Set<HTMLElement>();
   /** The latest render per Diagram, so a stale result never overwrites a newer one. */
   const latest = new WeakMap<HTMLElement, number>();
@@ -67,6 +67,7 @@ export function createDiagramRenderer(deps: DiagramRendererDeps): DiagramRendere
     if (diagram.querySelector(":scope > .diagram-toolbar")) return;
     const toolbar = document.createElement("div");
     toolbar.className = "diagram-toolbar";
+    toolbar.dataset.noFind = "";
     const copy = document.createElement("button");
     copy.type = "button";
     copy.className = "diagram-copy";
@@ -134,6 +135,8 @@ function showSvg(diagram: HTMLElement, svg: string): HTMLElement {
   box.innerHTML = svg;
   diagram.classList.add("diagram-rendered");
   diagram.classList.remove("diagram-failed");
+  // The source is hidden once drawn; keep it out of find (ticket 10).
+  diagram.querySelector(".diagram-source")?.setAttribute("data-no-find", "");
   return box;
 }
 
@@ -149,6 +152,7 @@ function showError(diagram: HTMLElement, err: unknown): void {
   box.textContent = `Diagram error: ${message}`;
   diagram.classList.add("diagram-failed");
   diagram.classList.remove("diagram-rendered");
+  diagram.querySelector(".diagram-source")?.removeAttribute("data-no-find");
 }
 
 function flash(button: HTMLButtonElement, text: string): void {
