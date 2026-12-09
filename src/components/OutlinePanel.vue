@@ -111,22 +111,23 @@ watch([shownCurrentId, expanded], async ([id]) => {
   list.value.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
 });
 
-// A press anywhere outside the panel (the Document, the Document List)
-// collapses it. Choosing a heading inside it does not, so the reader can
-// jump from heading to heading.
-const root = ref<HTMLElement | null>(null);
+// A press on the Document collapses the panel. Choosing a heading in it does
+// not, so the reader can jump from heading to heading, and neither does
+// switching Documents in the Document List: the panel stays open for the next
+// one. Not listening while hidden (no headings) keeps it open for the next
+// Document that has some.
 function onPointerDown(event: PointerEvent) {
-  if (!root.value?.contains(event.target as Node)) expanded.value = false;
+  if (props.container?.contains(event.target as Node)) expanded.value = false;
 }
-watch(expanded, (open, _old, onCleanup) => {
-  if (!open) return;
+watch([expanded, () => props.items.length > 0], ([open, shown], _old, onCleanup) => {
+  if (!open || !shown) return;
   document.addEventListener("pointerdown", onPointerDown, true);
   onCleanup(() => document.removeEventListener("pointerdown", onPointerDown, true));
 });
 </script>
 
 <template>
-  <aside v-if="items.length" ref="root" class="outline" :class="{ 'outline--expanded': expanded }">
+  <aside v-if="items.length" class="outline" :class="{ 'outline--expanded': expanded }">
     <button
       type="button"
       class="outline-button"

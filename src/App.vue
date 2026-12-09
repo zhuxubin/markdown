@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watchEffect } from "vue";
 import DocumentList from "./components/DocumentList.vue";
 import DocumentView from "./components/DocumentView.vue";
 import FindBar from "./components/FindBar.vue";
-import OutlinePane from "./components/OutlinePane.vue";
+import OutlinePanel from "./components/OutlinePanel.vue";
 import PaneResizer from "./components/PaneResizer.vue";
 import { findAnchor, scrollToAnchor } from "./outline/outline";
 import { linkTarget } from "./render/links";
@@ -86,7 +86,7 @@ function open() {
   <div class="shell" :style="{ '--sidebar-width': `${layout.sidebarWidth}px` }">
     <aside class="sidebar">
       <DocumentList />
-      <PaneResizer v-model="layout.sidebarWidth" side="right" />
+      <PaneResizer v-model="layout.sidebarWidth" />
     </aside>
     <!-- The find bar sits above the scrolling Document, and the Outline
          floats over its top-right corner, so it is never under the find bar. -->
@@ -111,7 +111,7 @@ function open() {
             <button type="button" @click="open">Open a Markdown file…</button>
           </div>
         </main>
-        <OutlinePane :items="shownOutline" :container="content" />
+        <OutlinePanel :items="shownOutline" :container="content" />
       </div>
     </div>
   </div>

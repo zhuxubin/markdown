@@ -6,8 +6,8 @@ import "github.com/egoist/mygo"
 const menuOpenID = "file.open"
 
 // OpenDialogRequested asks the page to show the open dialog (File > Open…).
-// The page opens it through PickFiles, like its own Open buttons, so the
-// dialog is a sheet on the window and the chosen files go through the
+// The page opens it through PickFiles, like its empty-state Open button, so
+// the dialog is a sheet on the window and the chosen files go through the
 // Workspace.
 var OpenDialogRequested = mygo.NewEvent[struct{}]("open-dialog-requested")
 

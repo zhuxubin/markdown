@@ -161,11 +161,11 @@ flowchart LR
 1. Front-matter hidden; GFM table, tasks, footnote render; no alert fired.
 2. Code is highlighted; `rust` appears plain, then highlights a moment later.
 3. Every Diagram above renders; the broken one shows its error. Click one: zoom with the wheel, drag to pan, Esc to close. Copy works.
-4. The Outline starts collapsed as a button at the content's top right. Click it: a floating panel shows H1–H4, folds, scrolls smoothly on click (the panel stays open), and highlights the heading you are reading. Clicking the button again or the Document collapses it; Cmd+F pushes it below the find bar.
-11. File > Open… (⌘O) in the menu bar shows the open dialog; the Document List has no Open button.
+4. The Outline starts collapsed as a button at the content's top right. Click it: a floating panel shows H1–H4, folds, scrolls smoothly on click (the panel stays open), and highlights the heading you are reading. Clicking the button again or the Document collapses it, switching Documents does not; Cmd+F pushes it below the find bar.
 5. Each link in *Links* does what it says; `linked.md#target-heading` lands on the heading.
 6. Cmd+F "diagram": matches are highlighted, Enter steps through them, and none match inside a drawn Diagram.
 7. Edit this file in another editor and save: it re-renders and keeps the scroll position.
 8. Toggle the system light/dark mode: the UI, code and Diagrams follow.
 9. Quit and relaunch: the Document List, the Active Document and the scroll position come back.
 10. The window title shows the Active Document's file name.
+11. File > Open… (⌘O) in the menu bar shows the open dialog; the Document List has no Open button.
