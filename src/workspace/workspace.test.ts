@@ -19,6 +19,7 @@ function fakeBackend(
         isDir: folders.includes(path),
       })),
     takePendingOpens: async () => pending.splice(0),
+    watchDocs: async () => {},
     readDoc: async (path) => {
       const content = files[path];
       if (content === undefined) throw new Error(`no such file: ${path}`);
@@ -49,6 +50,7 @@ describe("Workspace", () => {
       path: "/notes/plan.md",
       name: "plan.md",
       content: "# Plan",
+      missing: false,
     });
   });
 
@@ -206,5 +208,127 @@ describe("Workspace", () => {
     expect(paths(workspace)).toEqual(["/a.md", "/b.md"]);
     expect(workspace.state.activeDocument?.path).toBe("/b.md");
   });
-});
 
+  describe("files changing on disk", () => {
+    it("tells the backend which Documents to watch whenever the Document List changes", async () => {
+      const watched: string[][] = [];
+      const backend = { ...fakeBackend({ "/a.md": "a", "/b.md": "b" }), watchDocs: async (p: string[]) => void watched.push(p) };
+      const workspace = createWorkspace(backend);
+
+      await workspace.open(["/a.md", "/b.md"]);
+      workspace.activate("/a.md");
+      workspace.close("/a.md");
+
+      expect(watched).toEqual([["/a.md", "/b.md"], ["/b.md"]]);
+    });
+
+    it("reads the Active Document again when its file changes", async () => {
+      const files = { "/a.md": "one" };
+      const workspace = createWorkspace(fakeBackend(files));
+      await workspace.open(["/a.md"]);
+
+      files["/a.md"] = "two";
+      await workspace.fileChanged("/a.md");
+
+      expect(workspace.state.activeDocument?.content).toBe("two");
+      expect(workspace.state.documents[0]?.content).toBe("two");
+    });
+
+    it("reads a changed Document that is not active when it next becomes active", async () => {
+      const files = { "/a.md": "one", "/b.md": "b" };
+      let reads = 0;
+      const backend = fakeBackend(files);
+      const readDoc = backend.readDoc;
+      backend.readDoc = (path) => (reads++, readDoc(path));
+      const workspace = createWorkspace(backend);
+      await workspace.open(["/a.md", "/b.md"]);
+      reads = 0;
+
+      files["/a.md"] = "two";
+      await workspace.fileChanged("/a.md");
+      expect(reads).toBe(0);
+
+      await workspace.activate("/a.md");
+      expect(workspace.state.activeDocument?.content).toBe("two");
+
+      workspace.activate("/b.md");
+      await workspace.activate("/a.md");
+      expect(reads).toBe(1);
+    });
+
+    it("reads a changed Document again when it is opened again", async () => {
+      const files = { "/a.md": "one", "/b.md": "b" };
+      const workspace = createWorkspace(fakeBackend(files));
+      await workspace.open(["/a.md", "/b.md"]);
+
+      files["/a.md"] = "two";
+      await workspace.fileChanged("/a.md");
+      await workspace.open(["/a.md"]);
+
+      expect(workspace.state.activeDocument?.content).toBe("two");
+    });
+
+    it("marks a Document whose file is gone as a Missing Document and keeps it in the list", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b" }));
+      await workspace.open(["/a.md", "/b.md"]);
+
+      workspace.markMissing("/b.md");
+
+      expect(paths(workspace)).toEqual(["/a.md", "/b.md"]);
+      expect(workspace.state.documents.map((d) => d.missing)).toEqual([false, true]);
+      expect(workspace.state.activeDocument).toMatchObject({ path: "/b.md", missing: true });
+    });
+
+    it("turns a restored Missing Document back into a normal one with the file's new content", async () => {
+      const files: Record<string, string> = { "/a.md": "old" };
+      const workspace = createWorkspace(fakeBackend(files));
+      await workspace.open(["/a.md"]);
+      delete files["/a.md"];
+      workspace.markMissing("/a.md");
+
+      files["/a.md"] = "new";
+      await workspace.markRestored("/a.md");
+
+      expect(workspace.state.activeDocument).toMatchObject({ missing: false, content: "new" });
+    });
+
+    it("reads a restored Document that is not active when it next becomes active", async () => {
+      const files: Record<string, string> = { "/a.md": "old", "/b.md": "b" };
+      const workspace = createWorkspace(fakeBackend(files));
+      await workspace.open(["/a.md", "/b.md"]);
+      workspace.markMissing("/a.md");
+
+      files["/a.md"] = "new";
+      await workspace.markRestored("/a.md");
+      expect(workspace.state.documents[0]).toMatchObject({ missing: false, content: "old" });
+
+      await workspace.activate("/a.md");
+      expect(workspace.state.activeDocument).toMatchObject({ missing: false, content: "new" });
+    });
+
+    it("ignores file events for Documents that are not open", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a" }));
+      await workspace.open(["/a.md"]);
+      const before = workspace.state;
+
+      workspace.markMissing("/x.md");
+      await workspace.markRestored("/x.md");
+      await workspace.fileChanged("/x.md");
+
+      expect(workspace.state).toBe(before);
+    });
+  });
+
+  it("remembers each Document's scroll position until it is closed", async () => {
+    const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b" }));
+    await workspace.open(["/a.md", "/b.md"]);
+
+    workspace.setScroll("/a.md", 120);
+
+    expect(workspace.scrollOf("/a.md")).toBe(120);
+    expect(workspace.scrollOf("/b.md")).toBe(0);
+    workspace.close("/a.md");
+    await workspace.open(["/a.md"]);
+    expect(workspace.scrollOf("/a.md")).toBe(0);
+  });
+});
