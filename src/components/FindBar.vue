@@ -4,7 +4,7 @@ import { findInContainer, type FindResult } from "../find/find";
 import type { Document } from "../workspace/workspace";
 
 /**
- * Cmd+F find within the Active Document. `root` is the element holding the
+ * Cmd+F (Ctrl+F on Windows) find within the Active Document. `root` is the element holding the
  * rendered Document. The parent calls `refresh()` after every render of it
  * (new content, or a lazily loaded code language), so the matches follow the DOM.
  */

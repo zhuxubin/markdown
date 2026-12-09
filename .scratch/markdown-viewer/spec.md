@@ -8,13 +8,13 @@
 
 ## Solution
 
-做一个只读的 macOS 桌面 Markdown 查看器，界面分三栏：
+做一个只读的桌面 Markdown 查看器，支持 macOS（Apple Silicon 和 Intel）和 Windows，界面分三栏：
 
 - 左侧是 **Document List**，列出所有已打开的 **Document**，点击切换 **Active Document**。
 - 中间是内容区，按 GFM 渲染 **Active Document**，重点保证 **Diagram**（Mermaid）的质量。
 - 右侧是 **Outline**，显示当前文档的标题导航。
 
-文档可以从对话框、拖放或 Finder 打开。用其他编辑器修改文件后自动刷新，重启后恢复 **Session**。
+文档可以从对话框、拖放、Finder 或文件资源管理器打开。用其他编辑器修改文件后自动刷新，重启后恢复 **Session**。
 
 ## User Stories
 
@@ -22,8 +22,8 @@
 1. 作为用户，我想通过菜单栏的 File › Open…（⌘O）或空状态里的按钮弹出文件对话框，一次选择多个 `.md` 文件打开，以便批量阅读。
 2. 作为用户，我想把一个或多个 `.md` 文件拖进窗口来打开，以便快速打开 Finder 里看到的文件。
 3. 作为用户，我拖进一个文件夹时，想收到“暂不支持文件夹”的提示，以便明白为什么没有反应。
-4. 作为用户，我想在 Finder 里双击 `.md`，或者右键选“用此程序打开”，让它在本程序中打开，以便把它当作默认查看器。
-5. 作为用户，程序已经在运行时，我想让从 Finder 打开的文件加进已有窗口，而不是启动第二个实例，以便所有文档都在一处。
+4. 作为用户，我想在 Finder 或文件资源管理器里双击 `.md`，或者右键选“用此程序打开”，让它在本程序中打开，以便把它当作默认查看器。
+5. 作为用户，程序已经在运行时，我想让从 Finder 或文件资源管理器打开的文件加进已有窗口，而不是启动第二个实例，以便所有文档都在一处。
 6. 作为用户，我打开一个已在列表中的文档时，想直接切换过去，而不是新增一项，以便列表不出现重复。
 
 ### Document List
@@ -83,12 +83,12 @@
 
 ### 主题与查找
 48. 作为用户，我想让界面默认跟随系统的亮色/暗色模式，并在系统切换时实时切换，以便与系统保持一致。
-49. 作为用户，我想按 Cmd+F 在 **Active Document** 内查找关键词，高亮所有匹配并显示匹配数，以便快速找到内容。
+49. 作为用户，我想按 Cmd+F（Windows 上是 Ctrl+F）在 **Active Document** 内查找关键词，高亮所有匹配并显示匹配数，以便快速找到内容。
 50. 作为用户，我想用 Enter / Shift+Enter（或上一个/下一个按钮）在匹配之间跳转，按 Esc 关闭查找，以便高效浏览结果。
 
 ## Implementation Decisions
 
-- **技术栈**：MyGo 桌面框架，锁定在 `v1.0.0-beta.9`（框架处于 beta 且发版很快，只在需要时手动升级）。macOS 用系统 WebView（WKWebView）。前端用 Vue 3、Vite、TypeScript，自行在官方 `web` 模板上接入 Vue。
+- **技术栈**：MyGo 桌面框架，锁定在 `v1.0.0-beta.9`（框架处于 beta 且发版很快，只在需要时手动升级）。用系统 WebView：macOS 是 WKWebView，Windows 是 WebView2。前端用 Vue 3、Vite、TypeScript，自行在官方 `web` 模板上接入 Vue。
 - **渲染位置**（见 ADR 0001）：Markdown 解析、代码高亮和 Mermaid 渲染全部在前端完成。Go 端只提供本地能力。
 - **前端库**：markdown-it 及插件（GFM 表格/任务列表/脚注、front-matter、标题锚点）、Shiki 高亮、mermaid、DOMPurify 净化。
 - **模块划分**：
@@ -104,8 +104,8 @@
 - **事件流**：Go 到前端的事件包括：要打开的文件（来自 Finder、Dock 或命令行）、文档内容变化、文档丢失、文档恢复。前端到 Go 的通信都通过绑定的方法调用。
 - **拖放**：用 `mygo-runtime` 的 `onFileDrop` 拿到真实路径。前端按扩展名过滤，交给 Go 判断是不是文件夹；是文件夹就提示。
 - **Session 持久化时机**：**Document List**、**Active Document** 或栏宽变化时节流保存；滚动位置节流保存；退出前再强制保存一次。
-- **平台**：v1 只做 macOS，但代码里不写只能在 macOS 上运行的逻辑（Windows 上自定义协议的地址形式不同，留待以后适配）。
-- **打包**：`mygo build` 产出 `.app` 和 DMG；`mygo.config.ts` 里声明 `fileAssociations`，扩展名为 `md`、`markdown`。
+- **平台**：macOS 12+（打成一个 universal 包，同时支持 Apple Silicon 和 Intel）和 Windows 10/11（x64、ARM64）。路径按自身形状区分：`C:\…` 和 `\\server\share\…` 是 Windows 路径，`/…` 是 POSIX 路径。本地图片的地址在 Windows 上用 WebView2 的 `http://localfile.localhost/…` 形式。界面里的快捷键提示按平台显示（⌘O / Ctrl+O）。
+- **打包**：`mygo build` 在 macOS 上产出 universal `.app` 和 DMG，在 Windows 上产出 exe 和 NSIS 安装包（安装包负责注册文件关联）；`mygo.config.ts` 里声明 `fileAssociations`，扩展名为 `md`、`markdown`。
 - **指向 Missing Document 的链接**：链接指向的路径已在 **Document List** 中时，即使它是 Missing Document，也直接激活它并显示丢失提示；“找不到链接的文件”的提示只用于不在列表中的路径。
 - **界面语言**：All UI text is English.
 
@@ -128,7 +128,7 @@
 - 多窗口
 - 跨多个文档的全局搜索
 - 插件系统
-- Windows 和 Linux 的打包与适配
+- Linux 的打包与适配
 
 ## Further Notes
 

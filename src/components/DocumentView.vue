@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onUnmounted, ref, watch } from "vue";
 import { diagramRenderer } from "../diagram/mermaid";
 import { onLanguageLoaded } from "../render/highlight";
+import { imageUrlForm } from "../platform";
 import { renderDocument, type OutlineItem } from "../render/render";
 import type { Document } from "../workspace/workspace";
 
@@ -21,7 +22,7 @@ onUnmounted(onLanguageLoaded(() => languages.value++));
 
 const rendered = computed(() => {
   void languages.value;
-  return renderDocument(props.document.content, props.document.path);
+  return renderDocument(props.document.content, props.document.path, { imageUrls: imageUrlForm });
 });
 
 const body = ref<HTMLElement>();

@@ -321,6 +321,36 @@ describe("renderDocument", () => {
     it("rewrites images written as inline HTML too", () => {
       expect(src('<img src="../x.gif" alt="x">')).toBe("localfile://localhost/x.gif");
     });
+
+    describe("on Windows", () => {
+      const WIN_DOC = "C:\\Users\\me\\notes\\doc.md";
+      const winSrc = (markdown: string) => {
+        const root = document.createElement("div");
+        root.innerHTML = renderDocument(markdown, WIN_DOC, { imageUrls: "windows" }).html;
+        return root.querySelector("img")?.getAttribute("src");
+      };
+
+      it("loads images at the http://localfile.localhost form WebView2 serves custom schemes at", () => {
+        expect(winSrc("![](<img/a b.png>)")).toBe("http://localfile.localhost/C:/Users/me/notes/img/a%20b.png");
+        expect(winSrc("![](img\\a.png)")).toBe("http://localfile.localhost/C:/Users/me/notes/img/a.png");
+        expect(winSrc("![](../../pic.svg)")).toBe("http://localfile.localhost/C:/Users/pic.svg");
+        expect(winSrc("![](D:\\pics\\x.jpg)")).toBe("http://localfile.localhost/D:/pics/x.jpg");
+        expect(winSrc("![](file:///D:/pics/x.jpg)")).toBe("http://localfile.localhost/D:/pics/x.jpg");
+      });
+
+      it("puts a UNC share's server in the host, which MyGo hands to Go", () => {
+        expect(winSrc("![](//server/share/a.png)")).toBe("//server/share/a.png");
+        const root = document.createElement("div");
+        root.innerHTML = renderDocument("![](img/a.png)", "\\\\server\\share\\doc.md", { imageUrls: "windows" }).html;
+        expect(root.querySelector("img")?.getAttribute("src")).toBe("http://server.localfile.localhost/share/img/a.png");
+        root.innerHTML = renderDocument("![](img/a.png)", "\\\\server\\share\\doc.md").html;
+        expect(root.querySelector("img")?.getAttribute("src")).toBe("localfile://server/share/img/a.png");
+      });
+
+      it("keeps remote images as they are", () => {
+        expect(winSrc("![](https://example.com/a.png)")).toBe("https://example.com/a.png");
+      });
+    });
   });
 
   describe("links", () => {
@@ -350,6 +380,19 @@ describe("renderDocument", () => {
       expect(link("[x](http://example.com)").kind).toBe("external");
       expect(link("[x](mailto:me@example.com)").kind).toBe("external");
       expect(link("See https://example.com").kind).toBe("external");
+    });
+
+    it("gives Windows paths, with backslashes, to local .md links of a Windows Document", () => {
+      const root = document.createElement("div");
+      root.innerHTML = renderDocument(
+        "[a](./b.md#x) [b](..\\other\\c.md) [c](/top/d.md)",
+        "C:\\notes\\doc.md",
+      ).html;
+      expect([...root.querySelectorAll("a")].map((a) => a.dataset.path)).toEqual([
+        "C:\\notes\\b.md",
+        "C:\\other\\c.md",
+        "C:\\top\\d.md",
+      ]);
     });
 
     it("leaves other links unmarked", () => {

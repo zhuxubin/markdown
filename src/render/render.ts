@@ -5,7 +5,7 @@ import { diagramFence } from "./diagramFence";
 import { stripFrontMatter } from "./frontmatter";
 import { headingIds, type HeadingEnv } from "./headings";
 import { highlightCode } from "./highlight";
-import { resolveLocalReferences } from "./links";
+import { resolveLocalReferences, type ImageUrlForm } from "./links";
 import { sanitizeHtml } from "./sanitize";
 
 /** One entry of a Document's Outline. */
@@ -42,15 +42,21 @@ const md = new MarkdownIt({
 const defaultValidateLink = md.validateLink.bind(md);
 md.validateLink = (url) => /^file:/i.test(url.trim()) || defaultValidateLink(url);
 
+/** How a render differs by platform. */
+export interface RenderOptions {
+  /** The URL form of local images: WebView2 (Windows) serves custom schemes at http://<scheme>.localhost. */
+  imageUrls?: ImageUrlForm;
+}
+
 /**
  * Turns a Document's Markdown source into HTML and Outline data.
- * `docPath` is the Document's absolute path; relative image and link paths
- * resolve against its folder.
+ * `docPath` is the Document's absolute path (POSIX or Windows); relative
+ * image and link paths resolve against its folder.
  */
-export function renderDocument(markdown: string, docPath: string): RenderResult {
+export function renderDocument(markdown: string, docPath: string, options: RenderOptions = {}): RenderResult {
   const env: HeadingEnv = {};
   // Before sanitizing: `file:` image URLs are rewritten here, and sanitizing would drop them.
-  const html = resolveLocalReferences(md.render(stripFrontMatter(markdown), env), docPath);
+  const html = resolveLocalReferences(md.render(stripFrontMatter(markdown), env), docPath, options.imageUrls);
   // Sanitize last; it keeps heading ids (see `sanitizeHtml`), so the Outline's ids still match.
   return { html: sanitizeHtml(html), outline: env.outline ?? [] };
 }

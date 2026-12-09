@@ -3,13 +3,17 @@ package main
 import (
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
 // LocalImageScheme is the custom URL scheme the page loads local images
 // through: `localfile://localhost/<absolute path, each segment
-// percent-encoded>`. src/render/images.ts builds these URLs.
+// percent-encoded>`, with a Windows drive path as `/C:/…` and a UNC path's
+// server as the host. src/render/links.ts builds these URLs (on Windows
+// WebView2 loads them as http://localfile.localhost/…, which MyGo maps back).
 const LocalImageScheme = "localfile"
 
 // imageExts are the file extensions ImageHandler serves. There is on purpose
@@ -24,7 +28,7 @@ var imageExts = map[string]bool{
 // missing files (or folders) get 404.
 func ImageHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		path := filepath.Clean(r.URL.Path)
+		path := imageFilePath(runtime.GOOS, r.URL.Host, r.URL.Path)
 		if !imageExts[strings.ToLower(filepath.Ext(path))] {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
@@ -37,4 +41,19 @@ func ImageHandler() http.Handler {
 		// Sets Content-Type from the extension (svg is image/svg+xml) and handles Range.
 		http.ServeFile(w, r, path)
 	})
+}
+
+// imageFilePath is the file an image URL names on goos, from the URL's host
+// and its decoded path: the path itself on macOS, and on Windows the drive
+// path (`/C:/x` is `C:\x`) or, for another host, the UNC path
+// (`\\server\share\x`). `..` is resolved either way.
+func imageFilePath(goos, host, urlPath string) string {
+	if goos != "windows" {
+		return path.Clean(urlPath)
+	}
+	clean := path.Clean(urlPath)
+	if host != "" && host != "localhost" {
+		return `\\` + host + strings.ReplaceAll(clean, "/", `\`)
+	}
+	return strings.ReplaceAll(strings.TrimPrefix(clean, "/"), "/", `\`)
 }

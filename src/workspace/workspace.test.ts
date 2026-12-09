@@ -166,6 +166,14 @@ describe("Workspace", () => {
       ).toEqual(["README.md — one/docs", "README.md — two/docs", "README.md — api"]);
     });
 
+    it("splits Windows paths at backslashes", async () => {
+      expect(await namesOf(["C:\\x\\a\\README.md", "C:\\x\\b\\README.md", "D:\\plan.md"])).toEqual([
+        "README.md — a",
+        "README.md — b",
+        "plan.md",
+      ]);
+    });
+
     it("goes back to the plain file name once the other one is closed", async () => {
       const workspace = createWorkspace(fakeBackend({ "/a/README.md": "", "/b/README.md": "" }));
       await workspace.open(["/a/README.md", "/b/README.md"]);

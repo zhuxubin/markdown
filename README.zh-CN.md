@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-一个只读的 macOS 桌面 Markdown 查看器，用来阅读本地 Markdown 文件，特别适合含有大量 Mermaid 图的技术文档。可以同时打开多个文件，在左侧列表里切换。渲染排版整洁，标题大纲以悬浮面板显示。图表在暗色模式下看得清，多大的图都能放大细看。它不会修改你的文件。
+一个只读的桌面 Markdown 查看器，支持 macOS（Apple Silicon 和 Intel）和 Windows，用来阅读本地 Markdown 文件，特别适合含有大量 Mermaid 图的技术文档。可以同时打开多个文件，在左侧列表里切换。渲染排版整洁，标题大纲以悬浮面板显示。图表在暗色模式下看得清，多大的图都能放大细看。它不会修改你的文件。
 
 ## 功能
 
@@ -10,7 +10,7 @@
   - 点击切换，任意一项都可以单独关闭。
   - 同名文件会附上父目录名，方便区分。
   - 鼠标悬停显示完整路径，拖动边缘可以调整宽度。
-- **打开文件**：有三种方式：用菜单栏的 File › Open…（⌘O，可多选）、把文件拖进窗口、在 Finder 里“用此程序打开”或双击 `.md` / `.markdown`。程序已在运行时，新文件会加进原有窗口，不会再启动一个程序。
+- **打开文件**：有三种方式：用菜单栏的 File › Open…（⌘O / Ctrl+O，可多选）、把文件拖进窗口、在 Finder 或文件资源管理器里“打开方式”或双击 `.md` / `.markdown`。程序已在运行时，新文件会加进原有窗口，不会再启动一个程序。
 - **渲染**：
   - 支持 GitHub Flavored Markdown，包括表格、任务列表、删除线、自动链接和脚注。
   - 代码块按语言高亮。
@@ -38,13 +38,13 @@
 - **Session（会话）**：重启后恢复 Document List、Active Document（当前文档）、每个文档的滚动位置、窗口大小和左侧栏宽度。Outline 每次启动都是收起的。
 - **主题与查找**：
   - 亮色/暗色模式实时跟随系统。
-  - Cmd+F 在文档内查找，显示匹配数，按 Enter / Shift+Enter 在匹配之间跳转。
+  - Cmd+F（Windows 上是 Ctrl+F）在文档内查找，显示匹配数，按 Enter / Shift+Enter 在匹配之间跳转。
 
 ## 技术栈
 
 | 部分 | 技术 | 作用 |
 | --- | --- | --- |
-| 桌面外壳 | [MyGo](https://mygo.run) `1.0.0-beta.9`、Go | 基于系统 WebView（WKWebView）的原生窗口；负责文件对话框、拖放、“用此程序打开”、单实例、文件监听和 Session 存储 |
+| 桌面外壳 | [MyGo](https://mygo.run) `1.0.0-beta.9`、Go | 基于系统 WebView 的原生窗口（macOS 用 WKWebView，Windows 用 WebView2）；负责文件对话框、拖放、“用此程序打开”、单实例、文件监听和 Session 存储 |
 | 界面 | [Vue 3](https://vuejs.org)、[TypeScript](https://www.typescriptlang.org)、[Vite](https://vite.dev) | 实现 Document List、内容区、Outline 和查找栏 |
 | Markdown | [markdown-it](https://github.com/markdown-it/markdown-it)，以及 [@mdit](https://mdit-plugins.github.io) 的脚注、任务列表插件 | 把 GFM 解析成 HTML 和 Outline |
 | 代码高亮 | [Shiki](https://shiki.style) | VS Code 同款高亮；不常用的语言按需加载 |
@@ -54,9 +54,17 @@
 
 Markdown 渲染全部在前端完成。Go 服务只提供本地能力，比如读文件、监听文件变化、提供本地图片。原因见 [ADR 0001](docs/adr/0001-render-markdown-in-frontend.md)，代码中用到的术语见 [`GLOSSARY.md`](GLOSSARY.md)。
 
-## 环境要求
+## 支持的平台
 
-- macOS 12 或更高版本
+| 平台 | 构建目标 | 状态 |
+| --- | --- | --- |
+| macOS 12 或更高版本，Apple Silicon 和 Intel | 一个通用（universal）应用（`darwin/universal`） | 在 Intel Mac 上开发；通用包同时包含两种架构，Apple Silicon 还没在真机上验证 |
+| Windows 10 和 11，x64 和 ARM64 | `windows/amd64`、`windows/arm64` | 能构建，单元测试通过；还没在真机上验证 |
+
+本程序依赖 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。Windows 11 自带；Windows 10 上如果没有，需要先安装。不支持 Linux。
+
+## 开发环境要求
+
 - Go：较新的版本都可以。默认的 `GOTOOLCHAIN=auto` 会自动下载 `go.mod` 要求的 Go 版本。
 - [Bun](https://bun.sh)
 
@@ -73,20 +81,25 @@ Markdown 渲染全部在前端完成。Go 服务只提供本地能力，比如�
 | `bun run test` | 运行 Vitest（前端测试） |
 | `go test ./...` | 运行 Go 服务的测试 |
 | `bun run typecheck` | 运行 `vue-tsc --noEmit` |
-| `bun run build` | 把 `.app` 和 DMG 构建到 `build/darwin-<arch>/`（`bun run build -skip-dmg` 跳过 DMG） |
+| `bun run build` | 构建 macOS 通用 `.app` 和 DMG（Apple Silicon + Intel），输出到 `build/darwin-universal/`（`bun run build -skip-dmg` 跳过 DMG） |
+| `bun run build:mac-arm64` / `build:mac-x64` | 只构建一种 Mac 架构，输出到 `build/darwin-arm64/` 或 `build/darwin-amd64/` |
+| `bun run build:windows` | 构建 Windows x64 和 ARM64 的 `Markdown Viewer.exe`，输出到 `build/windows-<arch>/`；装有 NSIS 时还会生成安装包 |
 | `bun run build:web` | 只跑类型检查和 `vite build` |
 | `fixtures/kitchen-sink.md` | 在程序中打开它，按文末清单做人工验收 |
 | `bun run generate` | 修改 Go 服务后运行，重新生成带类型的 Go 客户端 `src/mygo.ts`。生成的文件要提交，不要手动修改 |
 
 ## 打包
 
-`bun run build` 会生成 `build/darwin-<arch>/Markdown Viewer.app` 和 `markdown-viewer-<version>-<arch>.dmg`。程序使用 ad hoc 签名，在别的 Mac 上第一次打开时，Gatekeeper 会要求确认。
+所有目标都能在任意机器上编译（MyGo 不需要 cgo）。
+
+- **macOS**：`bun run build` 生成 `build/darwin-universal/Markdown Viewer.app` 和 `markdown-viewer-<version>.dmg`，Apple Silicon 和 Intel 的 Mac 都能运行。签名和生成 DMG 需要在 Mac 上进行。程序使用 ad hoc 签名，在别的 Mac 上第一次打开时，Gatekeeper 会要求确认。
+- **Windows**：`bun run build:windows` 生成 `build/windows-<arch>/Markdown Viewer.exe`；装有 [NSIS](https://nsis.sourceforge.io) 时，还会生成安装包 `markdown-viewer-setup-<version>-<arch>.exe`，安装时会注册 `.md` / `.markdown` 的文件关联。在 Windows 上 `mygo build` 会自动下载 NSIS；在 Mac 上要先 `brew install makensis`，否则构建会跳过安装包并给出提示。exe 没有签名，第一次运行时 SmartScreen 会弹出警告。
 
 打包配置在 `mygo.config.ts` 中：
 
 - `identifier`：bundle id，目前是 `run.local.markdownviewer`。请改成你自己拥有的反向域名。
 - `icon`：`resources/icon.png`。它由 `resources/icon.svg` 用 `rsvg-convert -w 1024 -h 1024 resources/icon.svg -o resources/icon.png` 渲染生成。
-- `fileAssociations`：把本程序声明为 `md` 和 `markdown` 文件的查看器（Viewer）。程序需要先被 LaunchServices 注册，Finder 才会在“打开方式”里列出它：把它复制到 `/Applications` 并启动一次即可完成注册。
+- `fileAssociations`：把本程序声明为 `md` 和 `markdown` 文件的查看器（Viewer）。在 macOS 上，程序需要先被 LaunchServices 注册，Finder 才会在“打开方式”里列出它：把它复制到 `/Applications` 并启动一次即可完成注册。在 Windows 上，安装包会完成注册，文件资源管理器的“打开方式”里就会出现它。
 
 ## 开源协议
 

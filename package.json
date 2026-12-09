@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "mygo dev",
-    "build": "mygo build",
+    "build": "mygo build -platform darwin/universal",
+    "build:mac-arm64": "mygo build -platform darwin/arm64",
+    "build:mac-x64": "mygo build -platform darwin/amd64",
+    "build:windows": "mygo build -platform windows/amd64,windows/arm64",
     "generate": "mygo generate",
     "dev:web": "vite",
     "build:web": "vue-tsc --noEmit && vite build",

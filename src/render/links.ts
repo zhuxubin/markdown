@@ -5,8 +5,17 @@
  * can be handled without parsing its URL again.
  */
 
+import { fileUrlOf, isWindowsPath, pathOfFileUrl } from "./paths";
+
 /** The custom scheme Go serves local images on (LocalImageScheme in images.go). */
 export const LOCAL_IMAGE_SCHEME = "localfile";
+
+/**
+ * The URL form the page loads custom schemes at: `localfile://localhost/…`
+ * in WKWebView, and `http://localfile.localhost/…` in WebView2 (Windows),
+ * which MyGo maps back to the scheme before Go sees the request.
+ */
+export type ImageUrlForm = "scheme" | "windows";
 
 /**
  * What a link points at:
@@ -29,27 +38,36 @@ export interface LinkTarget {
   href: string;
 }
 
-/** The URL the page loads the local image at absolute `path` from. */
-export function localImageUrl(path: string): string {
-  return `${LOCAL_IMAGE_SCHEME}://localhost${encodePath(path)}`;
+/**
+ * The URL the page loads the local image at absolute `path` from. Go gets
+ * the path as `/C:/…` for a Windows drive path, and a UNC share's server as
+ * the host (see images.go).
+ */
+export function localImageUrl(path: string, form: ImageUrlForm = "scheme"): string {
+  const url = new URL(fileUrlOf(path));
+  const host = url.host || "localhost";
+  return form === "windows"
+    ? `http://${host === "localhost" ? "" : `${host}.`}${LOCAL_IMAGE_SCHEME}.localhost${url.pathname}`
+    : `${LOCAL_IMAGE_SCHEME}://${host}${url.pathname}`;
 }
 
 /**
  * Rewrites local image sources to the local image protocol and marks each
  * link with its kind (`data-link`, plus `data-path` / `data-anchor`).
  * Relative paths resolve against the folder of `docPath`, the Document's
- * absolute path. Runs before sanitizing, which keeps `data-*` attributes and
+ * absolute path (POSIX or Windows). `imageUrls` is the webview's URL form
+ * for the local image scheme. Runs before sanitizing, which keeps `data-*` attributes and
  * allows the local image scheme.
  */
-export function resolveLocalReferences(html: string, docPath: string): string {
+export function resolveLocalReferences(html: string, docPath: string, imageUrls: ImageUrlForm = "scheme"): string {
   const template = document.createElement("template");
   template.innerHTML = html;
   const root = template.content;
-  const base = fileUrl(docPath);
+  const base = { url: fileUrlOf(docPath), docPath };
 
   for (const img of root.querySelectorAll("img[src]")) {
     const path = localPath(img.getAttribute("src")!, base);
-    if (path !== null) img.setAttribute("src", localImageUrl(path));
+    if (path !== null) img.setAttribute("src", localImageUrl(path, imageUrls));
   }
 
   for (const a of root.querySelectorAll("a")) {
@@ -80,43 +98,58 @@ export function isMarkdownPath(path: string): boolean {
   return MARKDOWN_FILE.test(path);
 }
 
-function classify(href: string | null, base: string): Omit<LinkTarget, "href"> | null {
+/** The Document references resolve against: its `file:` URL and its path. */
+interface Base {
+  url: string;
+  docPath: string;
+}
+
+/** `ref` as a Windows path when it is one, as written or as markdown-it encodes it; else null. */
+function windowsPathOf(ref: string): string | null {
+  const path = decode(ref.replace(/%5C/gi, "\\"));
+  return isWindowsPath(path) ? path : null;
+}
+
+function classify(href: string | null, base: Base): Omit<LinkTarget, "href"> | null {
   if (href === null) return null;
   if (href.startsWith("#")) return { kind: "anchor", anchor: decode(href.slice(1)) };
-  const scheme = SCHEME.exec(href)?.[1]?.toLowerCase();
+  const scheme = windowsPathOf(href) !== null ? undefined : SCHEME.exec(href)?.[1]?.toLowerCase();
   if (scheme === "http" || scheme === "https" || scheme === "mailto") return { kind: "external" };
   const url = localUrl(href, base);
   if (!url) return null;
-  const path = decode(url.pathname);
+  const path = pathOfFileUrl(url, base.docPath);
   if (!isMarkdownPath(path)) return null;
   return { kind: "document", path, anchor: url.hash ? decode(url.hash.slice(1)) : undefined };
 }
 
 /** The absolute path a local image or link points at, or null if it is not local. */
-function localPath(src: string, base: string): string | null {
+function localPath(src: string, base: Base): string | null {
   const url = localUrl(src, base);
-  return url ? decode(url.pathname) : null;
+  return url ? pathOfFileUrl(url, base.docPath) : null;
 }
 
-/** Resolves a relative path, absolute path or file: URL against the Document; null for anything else. */
-function localUrl(ref: string, base: string): URL | null {
+/**
+ * Resolves a relative path, absolute path (POSIX or Windows) or file: URL
+ * against the Document; null for anything else.
+ */
+function localUrl(ref: string, base: Base): URL | null {
+  // A Windows path (`C:\x.png`, which markdown-it encodes as `C:%5Cx.png`)
+  // looks like a URL of scheme `c`.
+  const windowsPath = windowsPathOf(ref);
+  if (windowsPath !== null) return new URL(fileUrlOf(windowsPath));
   if (ref.startsWith("//")) return null; // protocol-relative: a remote host
   const scheme = SCHEME.exec(ref)?.[1]?.toLowerCase();
   if (scheme !== undefined && scheme !== "file") return null;
+  // In a Windows Document, a relative path may use backslashes
+  // (`img\a.png`), which markdown-it encodes as `%5C`. (CommonMark drops a
+  // backslash before punctuation, so `..\x` arrives as `..x`, as on GitHub.)
+  const relative =
+    isWindowsPath(base.docPath) && scheme === undefined ? ref.replace(/\\|%5C/gi, "/") : ref;
   try {
-    return new URL(ref, base);
+    return new URL(relative, base.url);
   } catch {
     return null;
   }
-}
-
-function fileUrl(path: string): string {
-  return `file://${encodePath(path)}`;
-}
-
-/** Percent-encodes each segment of an absolute path, so spaces, `#` and CJK survive. */
-function encodePath(path: string): string {
-  return path.split("/").map(encodeURIComponent).join("/");
 }
 
 function decode(text: string): string {

@@ -281,7 +281,12 @@ func FileServer(fsys fs.FS) http.Handler   // http.FileServerFS + index.html fal
 - **URL form on macOS** (VERIFIED): `localfile://localhost/abs/path/%E4%B8%AD%20%E6%96%87.svg` gives
   `Host="localhost"`, `Path="/abs/path/中 文.svg"`. `localfile:///abs/path` also works (Host="").
   Percent-encode each path segment (`encodeURIComponent` per segment); spaces and CJK are fine.
-  Windows would be `http://localfile.localhost/...`, which is out of scope, but keep the URL builder in one function.
+- **URL form on Windows** (from the docs, `docs/frontend.md` and `internal/schemehost`; not run on Windows yet):
+  WebView2 serves custom schemes at `http://<scheme>.localhost/…` and another host at
+  `http://<host>.<scheme>.localhost/…`; MyGo maps them back, so Go still sees `localfile://localhost/…`
+  (or `localfile://<host>/…`). A drive path arrives as `Path="/C:/…"`; a UNC path's server as the Host.
+  Pick the form with `runtime().platform === "win32"` (mygo-runtime). `localImageUrl` in `src/render/links.ts`
+  builds both; `imageFilePath` in `images.go` maps them to a file.
 - From the built frontend (`mygo://localhost`) and from the dev server (`http://localhost:5173`),
   `<img src="localfile://...">` loads (VERIFIED both). `fetch()` from `mygo://localhost` gets 200 with
   MyGo's automatic CORS headers (VERIFIED). Note: from an `about:blank` page (Origin "null"), the
@@ -436,7 +441,13 @@ func Windows() []*Window; FocusedWindow() *Window
     lock race), #2177 (protocol request bodies), #883 (Dialog.Open from a frame), #2673 (`mygo vet`
     on Go 1.27).
 13. Linux can't play media from custom schemes (not relevant). On Windows, custom scheme URLs use the
-    `http://<scheme>.localhost` form (deferred per the spec).
+    `http://<scheme>.localhost` form (see §8).
+14. Platforms: `mygo build -platform darwin/universal` (one app with arm64 + amd64, VERIFIED: `lipo -archs`
+    gives `arm64 x86_64`, 47 MB), `windows/amd64,windows/arm64` (VERIFIED to compile from macOS, ~23 MB exe each).
+    The Windows installer needs NSIS: on Windows `mygo build` downloads it, on macOS `brew install makensis`,
+    otherwise the build skips it with a warning. Windows 10 needs the WebView2 Runtime; Windows 11 has it.
+    On Windows and Linux, a file opened from the file manager starts a new instance, which
+    `RequestSingleInstanceLock` hands to the first one's `OnOpenFile`.
 
 ## Minimal main.go skeleton for this app
 ```go

@@ -94,3 +94,21 @@ func TestImageHandlerReturnsNotFoundForAFolderNamedLikeAnImage(t *testing.T) {
 		t.Fatalf("got %d, want 404", rec.Code)
 	}
 }
+
+func TestImageFilePathMapsTheURLToAPathOfTheOS(t *testing.T) {
+	cases := []struct {
+		goos, host, urlPath, want string
+	}{
+		{"darwin", "localhost", "/Users/me/a b.png", "/Users/me/a b.png"},
+		{"darwin", "", "/Users/me/../x.png", "/Users/x.png"},
+		{"windows", "localhost", "/C:/Users/me/a b.png", `C:\Users\me\a b.png`},
+		{"windows", "localhost", "/d:/pics/../x.png", `d:\x.png`},
+		// A UNC path (\\server\share\…) has its server as the URL's host.
+		{"windows", "server", "/share/pics/x.png", `\\server\share\pics\x.png`},
+	}
+	for _, c := range cases {
+		if got := imageFilePath(c.goos, c.host, c.urlPath); got != c.want {
+			t.Errorf("imageFilePath(%q, %q, %q) = %q, want %q", c.goos, c.host, c.urlPath, got, c.want)
+		}
+	}
+}

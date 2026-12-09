@@ -385,13 +385,21 @@ export function createWorkspace(backend: Backend): Workspace {
   };
 }
 
+/**
+ * The parts of a POSIX or Windows path. Both separators split it, so a
+ * macOS file name with a backslash in it shows only its last part.
+ */
+function segments(path: string): string[] {
+  return path.split(/[\\/]/);
+}
+
 function fileName(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1);
+  return segments(path).at(-1) ?? path;
 }
 
 function displayName(path: string, openPaths: string[]): string {
   const name = fileName(path);
-  const folders = (p: string) => p.split("/").slice(0, -1).filter(Boolean);
+  const folders = (p: string) => segments(p).slice(0, -1).filter(Boolean);
   const own = folders(path);
   const others = openPaths
     .filter((p) => p !== path && fileName(p) === name)

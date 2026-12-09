@@ -6,6 +6,7 @@ import FindBar from "./components/FindBar.vue";
 import OutlinePanel from "./components/OutlinePanel.vue";
 import PaneResizer from "./components/PaneResizer.vue";
 import { findAnchor, scrollToAnchor } from "./outline/outline";
+import { shortcut } from "./platform";
 import { linkTarget } from "./render/links";
 import type { OutlineItem } from "./render/render";
 import { keepScroll, type Scroller } from "./view/keepScroll";
@@ -107,7 +108,7 @@ function open() {
             @rendered="onRendered"
           />
           <div v-else class="empty">
-            <p>No Document open. Open a Markdown file (⌘O) or drop one here.</p>
+            <p>No Document open. Open a Markdown file ({{ shortcut("O") }}) or drop one here.</p>
             <button type="button" @click="open">Open a Markdown file…</button>
           </div>
         </main>
