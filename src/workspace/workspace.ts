@@ -38,6 +38,16 @@ export interface Document {
   missing: boolean;
 }
 
+/**
+ * The part of a Session the Workspace holds: the Document List in order,
+ * each Document's scroll position, and the Active Document's path ("" for
+ * none).
+ */
+export interface DocumentSession {
+  documents: { path: string; scroll: number }[];
+  active: string;
+}
+
 export interface WorkspaceState {
   /** The Document List, in the order the Documents were opened. */
   readonly documents: readonly Document[];
@@ -94,6 +104,15 @@ export interface Workspace {
   setScroll(path: string, top: number): void;
   /** How far the open Document at `path` was last scrolled; 0 if never. */
   scrollOf(path: string): number;
+  /** The Document List, the Active Document and the scroll positions, to save as the Session. */
+  exportSession(): DocumentSession;
+  /**
+   * Replaces the Document List with the one in `session`, in its order, with
+   * its scroll positions and Active Document (the first Document if the saved
+   * one is not in the list). A Document whose file cannot be read stays in
+   * its place as a Missing Document.
+   */
+  restoreSession(session: DocumentSession): Promise<void>;
   /** Calls `listener` with the new state after every change. Returns an unsubscribe function. */
   subscribe(listener: (state: WorkspaceState) => void): () => void;
 }
@@ -241,6 +260,34 @@ export function createWorkspace(backend: Backend): Workspace {
     },
     scrollOf(path) {
       return scroll.get(path) ?? 0;
+    },
+    exportSession() {
+      return {
+        documents: state.documents.map((d) => ({ path: d.path, scroll: scroll.get(d.path) ?? 0 })),
+        active: state.activeDocument?.path ?? "",
+      };
+    },
+    async restoreSession(session) {
+      const saved = session.documents.filter(
+        (d, i) => session.documents.findIndex((o) => o.path === d.path) === i,
+      );
+      const documents = await Promise.all(
+        saved.map(async ({ path }): Promise<Document> => {
+          try {
+            const { content } = await backend.readDoc(path);
+            return { path, name: fileName(path), content, missing: false };
+          } catch {
+            return { path, name: fileName(path), content: "", missing: true };
+          }
+        }),
+      );
+      stale.clear();
+      scroll.clear();
+      for (const { path, scroll: top } of saved) if (top > 0) scroll.set(path, top);
+      setState({
+        documents,
+        activeDocument: documents.find((d) => d.path === session.active) ?? documents[0] ?? null,
+      });
     },
     subscribe(listener) {
       listeners.add(listener);

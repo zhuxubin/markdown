@@ -19,8 +19,9 @@ const props = defineProps<{
 
 const MIN_WIDTH = 160;
 const MAX_WIDTH = 480;
-const width = ref(240);
-const collapsedPane = ref(false);
+/** The pane's width in px, and whether the user hid it; both kept in the Session. */
+const width = defineModel<number>("width", { required: true });
+const collapsedPane = defineModel<boolean>("hidden", { required: true });
 
 const tree = computed(() => buildOutlineTree(props.items));
 /** Ids of the branches the user folded. */

@@ -23,6 +23,12 @@ type Docs struct {
 	// emitFile sends a DocFileEvent to the page; tests capture it instead.
 	emitFile func(DocFileEvent)
 	watch    watcher
+
+	// sessionFile is where the Session is kept; tests point it at a temp dir.
+	sessionFile func() (string, error)
+	sessionMu   sync.Mutex
+	// sessionFinal is set once the Session was saved on quit.
+	sessionFinal bool
 }
 
 // OpenRequested tells the page that files arrived from Finder, the Dock or
@@ -47,6 +53,8 @@ func NewDocs(dialog Dialog) *Docs {
 		dialog:   dialog,
 		announce: func() { _ = OpenRequested.Broadcast(struct{}{}) },
 		emitFile: func(e DocFileEvent) { _ = DocFile.Broadcast(e) },
+
+		sessionFile: userDataSessionFile,
 	}
 	d.watch.emit = func(e DocFileEvent) { d.emitFile(e) }
 	return d

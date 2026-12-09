@@ -29,6 +29,27 @@ export interface PathStat {
   isDir: boolean;
 }
 
+/**
+ * Session is what the page restores on the next launch: the Document List
+ * in order with each Document's scroll position, the Active Document, and
+ * the pane widths. Window size is restored by the window's StateKey. Zero
+ * widths mean the page's defaults.
+ */
+export interface Session {
+  documents: SessionDoc[];
+  active: string;
+  sidebarWidth: number;
+  outlineWidth: number;
+  outlineHidden: boolean;
+}
+
+/** SessionDoc is an open Document in a Session. */
+export interface SessionDoc {
+  path: string;
+  /** Scroll is how far the Document was scrolled, in pixels. */
+  scroll: number;
+}
+
 // ---- Services ----
 
 /**
@@ -36,6 +57,11 @@ export interface PathStat {
  * capabilities; Markdown is rendered in the frontend (ADR 0001).
  */
 export const Docs = {
+  /**
+   * LoadSession returns the saved Session. With no saved Session, or one that
+   * cannot be read, it returns an empty Session, so the app starts empty.
+   */
+  loadSession: bind<[], Session>("Docs.LoadSession", () => []),
   /**
    * OpenExternal opens an http(s) or mailto link with the system's default
    * program (the browser, the mail app). Other URLs are refused, so the page
@@ -49,6 +75,11 @@ export const Docs = {
   pickFiles: bind<[], string[]>("Docs.PickFiles", () => []),
   /** ReadDoc returns the content of the Markdown file at path. */
   readDoc: bind<[string], Doc>("Docs.ReadDoc", (path: string) => [path]),
+  /**
+   * SaveSession replaces the saved Session with s. After the quit flush it
+   * does nothing, so a late throttled save cannot replace the final Session.
+   */
+  saveSession: bind<[Session], void>("Docs.SaveSession", (s: Session) => [s]),
   /**
    * StatPaths reports on each path, in order. Dropped paths are not tagged, and
    * a folder can be named x.md, so the frontend asks here.

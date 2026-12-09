@@ -395,4 +395,151 @@ describe("Workspace", () => {
     await workspace.open(["/a.md"]);
     expect(workspace.scrollOf("/a.md")).toBe(0);
   });
+
+  describe("Session", () => {
+    it("exports the Document List in order, the Active Document and each scroll position", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b", "/c.md": "c" }));
+      await workspace.open(["/a.md", "/b.md", "/c.md"]);
+      await workspace.activate("/b.md");
+      workspace.setScroll("/a.md", 40);
+      workspace.setScroll("/b.md", 300);
+
+      expect(workspace.exportSession()).toEqual({
+        documents: [
+          { path: "/a.md", scroll: 40 },
+          { path: "/b.md", scroll: 300 },
+          { path: "/c.md", scroll: 0 },
+        ],
+        active: "/b.md",
+      });
+    });
+
+    it("exports an empty Session when nothing is open", () => {
+      const workspace = createWorkspace(fakeBackend({}));
+
+      expect(workspace.exportSession()).toEqual({ documents: [], active: "" });
+    });
+
+    it("restores the Document List in order, the Active Document and the scroll positions", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b", "/c.md": "c" }));
+
+      await workspace.restoreSession({
+        documents: [
+          { path: "/c.md", scroll: 10 },
+          { path: "/a.md", scroll: 0 },
+          { path: "/b.md", scroll: 250 },
+        ],
+        active: "/a.md",
+      });
+
+      expect(paths(workspace)).toEqual(["/c.md", "/a.md", "/b.md"]);
+      expect(workspace.state.activeDocument).toEqual({
+        path: "/a.md",
+        name: "a.md",
+        content: "a",
+        missing: false,
+      });
+      expect(workspace.scrollOf("/c.md")).toBe(10);
+      expect(workspace.scrollOf("/b.md")).toBe(250);
+    });
+
+    it("keeps a Document that no longer exists in its place as a Missing Document", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/c.md": "c" }));
+
+      await workspace.restoreSession({
+        documents: [
+          { path: "/a.md", scroll: 0 },
+          { path: "/gone/b.md", scroll: 80 },
+          { path: "/c.md", scroll: 0 },
+        ],
+        active: "/gone/b.md",
+      });
+
+      expect(paths(workspace)).toEqual(["/a.md", "/gone/b.md", "/c.md"]);
+      expect(workspace.state.activeDocument).toMatchObject({ path: "/gone/b.md", name: "b.md", missing: true });
+      expect(workspace.exportSession().documents[1]).toEqual({ path: "/gone/b.md", scroll: 80 });
+    });
+
+    it("reads a Missing Document restored from the Session once its file is back", async () => {
+      const files: Record<string, string> = {};
+      const workspace = createWorkspace(fakeBackend(files));
+      await workspace.restoreSession({ documents: [{ path: "/b.md", scroll: 0 }], active: "/b.md" });
+
+      files["/b.md"] = "# Back";
+      await workspace.markRestored("/b.md");
+
+      expect(workspace.state.activeDocument).toMatchObject({ content: "# Back", missing: false });
+    });
+
+    it("watches the restored Documents, missing ones included", async () => {
+      const watched: string[][] = [];
+      const workspace = createWorkspace({
+        ...fakeBackend({ "/a.md": "a" }),
+        watchDocs: async (paths) => void watched.push(paths),
+      });
+
+      await workspace.restoreSession({
+        documents: [
+          { path: "/a.md", scroll: 0 },
+          { path: "/gone.md", scroll: 0 },
+        ],
+        active: "/a.md",
+      });
+
+      expect(watched.at(-1)).toEqual(["/a.md", "/gone.md"]);
+    });
+
+    it("makes the first Document active when the saved Active Document is not in the list", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b" }));
+
+      await workspace.restoreSession({
+        documents: [
+          { path: "/a.md", scroll: 0 },
+          { path: "/b.md", scroll: 0 },
+        ],
+        active: "",
+      });
+
+      expect(workspace.state.activeDocument?.path).toBe("/a.md");
+    });
+
+    it("opens files from Finder after the restore and makes the last one active", async () => {
+      const workspace = createWorkspace(
+        fakeBackend(
+          { "/a.md": "a", "/b.md": "b", "/new.md": "new" },
+          [],
+          { pending: ["/b.md", "/new.md"] },
+        ),
+      );
+
+      await workspace.restoreSession({
+        documents: [
+          { path: "/a.md", scroll: 0 },
+          { path: "/b.md", scroll: 50 },
+        ],
+        active: "/a.md",
+      });
+      await workspace.openPending();
+
+      expect(paths(workspace)).toEqual(["/a.md", "/b.md", "/new.md"]);
+      expect(workspace.state.activeDocument?.path).toBe("/new.md");
+      expect(workspace.scrollOf("/b.md")).toBe(50);
+    });
+
+    it("round-trips: a restored Session exports as it was saved", async () => {
+      const saved = {
+        documents: [
+          { path: "/b.md", scroll: 12 },
+          { path: "/missing.md", scroll: 34 },
+          { path: "/a.md", scroll: 0 },
+        ],
+        active: "/missing.md",
+      };
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b" }));
+
+      await workspace.restoreSession(saved);
+
+      expect(workspace.exportSession()).toEqual(saved);
+    });
+  });
 });

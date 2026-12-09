@@ -11,6 +11,7 @@ import { Docs } from "./mygo";
 import { scrollToAnchor } from "./outline/outline";
 import { linkTarget } from "./render/links";
 import type { OutlineItem } from "./render/render";
+import { useSession } from "./workspace/useSession";
 import { useWorkspace } from "./workspace/useWorkspace";
 
 const { workspace, state } = useWorkspace();
@@ -18,7 +19,8 @@ const active = computed(() => state.value.activeDocument);
 const content = ref<HTMLElement | null>(null);
 const outline = shallowRef<OutlineItem[]>([]);
 const shownOutline = computed(() => (active.value && !active.value.missing ? outline.value : []));
-const sidebarWidth = ref(220);
+// The pane widths are saved in the Session.
+const { layout, scrolled } = useSession();
 
 watchEffect(() => {
   document.title = active.value?.name ?? "Markdown Viewer";
@@ -35,9 +37,15 @@ watch(content, (el) => {
   scroller = el
     ? keepScroll(el, (top) => {
         const doc = active.value;
-        if (doc && !doc.missing) workspace.setScroll(doc.path, top);
+        if (doc && !doc.missing) {
+          workspace.setScroll(doc.path, top);
+          scrolled();
+        }
       })
     : undefined;
+  // The Active Document restored from the Session goes back to where it was.
+  const doc = active.value;
+  if (doc && !doc.missing) scroller?.restore(workspace.scrollOf(doc.path));
 });
 watch(
   [() => active.value?.path, () => active.value?.content, () => active.value?.missing],
@@ -71,6 +79,7 @@ function onRendered() {
   if (doc && !doc.missing) {
     const top = content.value.scrollTop;
     workspace.setScroll(doc.path, top);
+    scrolled();
     scroller?.restore(top);
   }
 }
@@ -121,10 +130,10 @@ function open() {
 </script>
 
 <template>
-  <div class="shell" :style="{ '--sidebar-width': `${sidebarWidth}px` }">
+  <div class="shell" :style="{ '--sidebar-width': `${layout.sidebarWidth}px` }">
     <aside class="sidebar">
       <DocumentList @open="open" />
-      <PaneResizer v-model="sidebarWidth" side="right" />
+      <PaneResizer v-model="layout.sidebarWidth" side="right" />
     </aside>
     <main ref="content" class="content" @click="onContentClick">
       <FindBar :root="content" :document="active" />
@@ -145,6 +154,11 @@ function open() {
         <button type="button" @click="open">Open a Markdown file…</button>
       </div>
     </main>
-    <OutlinePane :items="shownOutline" :container="content" />
+    <OutlinePane
+      v-model:width="layout.outlineWidth"
+      v-model:hidden="layout.outlineHidden"
+      :items="shownOutline"
+      :container="content"
+    />
   </div>
 </template>

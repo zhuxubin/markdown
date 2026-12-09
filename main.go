@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"sync/atomic"
 
@@ -32,6 +33,19 @@ func main() {
 	if err := mygo.Protocol.Handle(LocalImageScheme, ImageHandler()); err != nil {
 		log.Fatal(err)
 	}
+
+	// The page saves the Session throttled; on quit, take its final copy so
+	// the last moments (a scroll, a switch) are not lost.
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		docs.flushSession(func() (Session, error) {
+			w := window.Load()
+			if w == nil || w.IsDestroyed() {
+				return Session{}, errors.New("no window")
+			}
+			return mygo.EvalAs[Session](w.Page(), pageSession)
+		})
+	})
+	mygo.App.OnQuitCanceled(docs.quitCanceled)
 
 	mygo.App.WhenReady(func() {
 		w := mygo.NewWindow(mygo.WindowOptions{
