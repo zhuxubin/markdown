@@ -1,0 +1,93 @@
+# Markdown Viewer
+
+[English](README.md) | 简体中文
+
+一个只读的 macOS 桌面 Markdown 查看器，用来阅读本地 Markdown 文件，特别适合含有大量 Mermaid 图的技术文档。可以同时打开多个文件，在左侧列表里切换。渲染排版整洁，右侧有标题大纲。图表在暗色模式下看得清，多大的图都能放大细看。它不会修改你的文件。
+
+## 功能
+
+- **Document List（文档列表）**：左侧按打开顺序列出已打开的文件。
+  - 点击切换，任意一项都可以单独关闭。
+  - 同名文件会附上父目录名，方便区分。
+  - 鼠标悬停显示完整路径，拖动边缘可以调整宽度。
+- **打开文件**：有三种方式：用打开对话框（可多选）、把文件拖进窗口、在 Finder 里“用此程序打开”或双击 `.md` / `.markdown`。程序已在运行时，新文件会加进原有窗口，不会再启动一个程序。
+- **渲染**：
+  - 支持 GitHub Flavored Markdown，包括表格、任务列表、删除线、自动链接和脚注。
+  - 代码块按语言高亮。
+  - 隐藏文件开头的 YAML front-matter。
+  - 内嵌 HTML 正常显示，其中的脚本会被移除。
+- **Diagram（图表）**：
+  - 支持所有 Mermaid 图类型。
+  - 某张图语法写错时，会在原位显示错误信息和源码，文档其余部分照常渲染。
+  - 配色跟随亮色/暗色主题。
+  - 点击图表可以放大、拖动，也可以一键复制源码。
+  - 图表滚动到可见区域时才渲染，所以长文档也能立即打开。
+- **Outline（大纲）**：在文档旁边显示 H1–H4 标题。
+  - 点击标题平滑滚动过去。
+  - 高亮当前正在阅读的标题。
+  - 各分支可以折叠。
+  - 文档没有标题时自动隐藏。
+- **链接与图片**：
+  - 本地图片可以用相对路径或绝对路径引用。
+  - `#锚点` 链接在文档内滚动到对应位置。
+  - 指向其他 `.md` 的链接会在本程序中打开该文件，并滚动到锚点。
+  - `http(s)` 链接用默认浏览器打开。
+- **自动刷新**：
+  - 用其他编辑器保存文件后，文档自动重新渲染，并保持滚动位置。
+  - 文件被删除后，它仍留在列表中，标记为丢失；文件恢复后自动变回正常文档。
+- **Session（会话）**：重启后恢复 Document List、Active Document（当前文档）、每个文档的滚动位置、窗口大小和栏宽。
+- **主题与查找**：
+  - 亮色/暗色模式实时跟随系统。
+  - Cmd+F 在文档内查找，显示匹配数，按 Enter / Shift+Enter 在匹配之间跳转。
+
+## 技术栈
+
+| 部分 | 技术 | 作用 |
+| --- | --- | --- |
+| 桌面外壳 | [MyGo](https://mygo.run) `1.0.0-beta.9`、Go | 基于系统 WebView（WKWebView）的原生窗口；负责文件对话框、拖放、“用此程序打开”、单实例、文件监听和 Session 存储 |
+| 界面 | [Vue 3](https://vuejs.org)、[TypeScript](https://www.typescriptlang.org)、[Vite](https://vite.dev) | 实现 Document List、内容区、Outline 和查找栏 |
+| Markdown | [markdown-it](https://github.com/markdown-it/markdown-it)，以及 [@mdit](https://mdit-plugins.github.io) 的脚注、任务列表插件 | 把 GFM 解析成 HTML 和 Outline |
+| 代码高亮 | [Shiki](https://shiki.style) | VS Code 同款高亮；不常用的语言按需加载 |
+| 图表 | [Mermaid](https://mermaid.js.org) | 渲染 `mermaid` 代码块；懒加载，并跟随当前主题 |
+| 安全 | [DOMPurify](https://github.com/cure53/DOMPurify) | 从渲染出的 HTML 中移除脚本和事件属性 |
+| 工具链 | [Bun](https://bun.sh)、[Vitest](https://vitest.dev) + jsdom、vue-tsc、stylelint、`go test` | 包管理、测试、类型检查和样式检查 |
+
+Markdown 渲染全部在前端完成。Go 服务只提供本地能力，比如读文件、监听文件变化、提供本地图片。原因见 [ADR 0001](docs/adr/0001-render-markdown-in-frontend.md)，代码中用到的术语见 [`GLOSSARY.md`](GLOSSARY.md)。
+
+## 环境要求
+
+- macOS 12 或更高版本
+- Go：较新的版本都可以。默认的 `GOTOOLCHAIN=auto` 会自动下载 `go.mod` 要求的 Go 版本。
+- [Bun](https://bun.sh)
+
+首次使用先运行一次 `bun install`。用 `mygo doctor`（`./node_modules/.bin/mygo doctor`）检查工具链。
+
+## 常用命令
+
+以下命令都在仓库根目录运行。
+
+| 命令 | 作用 |
+| --- | --- |
+| `bun run dev` | 运行程序，Go 改动自动重新编译，前端支持 Vite 热更新（`bun run dev:web` 只在浏览器里运行页面） |
+| `bun run check` | 跑全部检查：类型检查、边界检查、stylelint、Vitest、`go vet`、`go test`、`vite build`。pre-commit 钩子会运行它，钩子由 `bun install` 安装 |
+| `bun run test` | 运行 Vitest（前端测试） |
+| `go test ./...` | 运行 Go 服务的测试 |
+| `bun run typecheck` | 运行 `vue-tsc --noEmit` |
+| `bun run build` | 把 `.app` 和 DMG 构建到 `build/darwin-<arch>/`（`bun run build -skip-dmg` 跳过 DMG） |
+| `bun run build:web` | 只跑类型检查和 `vite build` |
+| `fixtures/kitchen-sink.md` | 在程序中打开它，按文末清单做人工验收 |
+| `bun run generate` | 修改 Go 服务后运行，重新生成带类型的 Go 客户端 `src/mygo.ts`。生成的文件要提交，不要手动修改 |
+
+## 打包
+
+`bun run build` 会生成 `build/darwin-<arch>/Markdown Viewer.app` 和 `markdown-viewer-<version>-<arch>.dmg`。程序使用 ad hoc 签名，在别的 Mac 上第一次打开时，Gatekeeper 会要求确认。
+
+打包配置在 `mygo.config.ts` 中：
+
+- `identifier`：bundle id，目前是 `run.local.markdownviewer`。请改成你自己拥有的反向域名。
+- `icon`：`resources/icon.png`。它由 `resources/icon.svg` 用 `rsvg-convert -w 1024 -h 1024 resources/icon.svg -o resources/icon.png` 渲染生成。
+- `fileAssociations`：把本程序声明为 `md` 和 `markdown` 文件的查看器（Viewer）。程序需要先被 LaunchServices 注册，Finder 才会在“打开方式”里列出它：把它复制到 `/Applications` 并启动一次即可完成注册。
+
+## 开源协议
+
+[MIT](LICENSE) © 2026 zhuxubin
