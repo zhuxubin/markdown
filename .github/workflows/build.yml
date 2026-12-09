@@ -31,7 +31,17 @@ jobs:
       - name: Install NSIS, for the Windows installers
         if: matrix.name == 'Windows'
         run: sudo apt-get update && sudo apt-get install -y nsis
-      - run: bun run ${{ matrix.script }}
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          # On failure, the end of the output becomes an annotation, so the
+          # cause shows on the run's summary page.
+          if ! bun run ${{ matrix.script }} 2>&1 | tee build.log; then
+            tail -n 40 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::error title=Build failed::/'
+            echo
+            exit 1
+          fi
       - name: Collect the files to ship
         shell: bash
         run: |
