@@ -14,6 +14,12 @@ export interface Backend {
   statPaths(paths: string[]): Promise<{ path: string; exists: boolean; isDir: boolean }[]>;
   /** Returns and clears the paths queued from Finder, the Dock or the command line. */
   takePendingOpens(): Promise<string[]>;
+  /**
+   * Follows the files of the open Documents, replacing the previous list. The
+   * caller reports what happens to them with `fileChanged`, `markMissing`
+   * and `markRestored`.
+   */
+  watchDocs(paths: string[]): Promise<void>;
 }
 
 /** What happened to a drop that the user should be told about. */
@@ -28,6 +34,8 @@ export interface Document {
   /** The file name shown to the user. */
   name: string;
   content: string;
+  /** True for a Missing Document: its path no longer exists on disk. */
+  missing: boolean;
 }
 
 export interface WorkspaceState {
@@ -40,8 +48,12 @@ export interface Workspace {
   readonly state: WorkspaceState;
   /** Opens the Documents at `paths`; the last one becomes the Active Document. */
   open(paths: string[]): Promise<void>;
-  /** Makes the open Document at `path` the Active Document. */
-  activate(path: string): void;
+  /**
+   * Makes the open Document at `path` the Active Document. If its file
+   * changed while it was not active, it is read again; the promise settles
+   * once that is done.
+   */
+  activate(path: string): Promise<void>;
   /**
    * Removes the Document at `path` from the Document List. If it was the
    * Active Document, the one after it (or else before it) becomes active.
@@ -69,6 +81,19 @@ export interface Workspace {
   openPending(): Promise<void>;
   /** Asks the user for files with the open dialog, then opens them. */
   openFromDialog(): Promise<void>;
+  /**
+   * The file of the open Document at `path` was written. The Active Document
+   * is read again now; any other one when it next becomes active.
+   */
+  fileChanged(path: string): Promise<void>;
+  /** The file of the open Document at `path` is gone: it becomes a Missing Document. */
+  markMissing(path: string): void;
+  /** The file of a Missing Document is back: it becomes a normal Document again and is read again. */
+  markRestored(path: string): Promise<void>;
+  /** Records how far the open Document at `path` is scrolled, in pixels. */
+  setScroll(path: string, top: number): void;
+  /** How far the open Document at `path` was last scrolled; 0 if never. */
+  scrollOf(path: string): number;
   /** Calls `listener` with the new state after every change. Returns an unsubscribe function. */
   subscribe(listener: (state: WorkspaceState) => void): () => void;
 }
@@ -76,10 +101,55 @@ export interface Workspace {
 export function createWorkspace(backend: Backend): Workspace {
   let state: WorkspaceState = { documents: [], activeDocument: null };
   const listeners = new Set<(state: WorkspaceState) => void>();
+  /** Open Documents whose file changed since their content was read. */
+  const stale = new Set<string>();
+  const scroll = new Map<string, number>();
+  let watched: string[] = [];
 
   function setState(next: WorkspaceState) {
     state = next;
+    const paths = next.documents.map((d) => d.path);
+    if (paths.length !== watched.length || paths.some((p, i) => p !== watched[i])) {
+      watched = paths;
+      backend.watchDocs(paths).catch((err: unknown) => {
+        console.error("could not watch the open Documents", err);
+      });
+    }
     for (const listener of listeners) listener(state);
+  }
+
+  function find(path: string): Document | undefined {
+    return state.documents.find((d) => d.path === path);
+  }
+
+  /** Replaces the open Document at `path` with a changed copy, in the list and as the Active Document. */
+  function update(path: string, change: Partial<Document>) {
+    const old = find(path);
+    if (!old) return;
+    const doc = { ...old, ...change };
+    setState({
+      documents: state.documents.map((d) => (d === old ? doc : d)),
+      activeDocument: state.activeDocument === old ? doc : state.activeDocument,
+    });
+  }
+
+  /** Reads the file of the open Document at `path` again. A failed read leaves it as it was. */
+  async function reread(path: string) {
+    stale.delete(path);
+    let content: string;
+    try {
+      ({ content } = await backend.readDoc(path));
+    } catch {
+      // Gone again, or unreadable; the watch reports it if it is missing.
+      return;
+    }
+    update(path, { content, missing: false });
+  }
+
+  /** Reads the Document at `path` now if it is active, else when it next becomes active. */
+  async function refresh(path: string) {
+    if (state.activeDocument?.path === path) await reread(path);
+    else stale.add(path);
   }
 
   async function open(paths: string[]) {
@@ -90,14 +160,20 @@ export function createWorkspace(backend: Backend): Workspace {
     const documents = [...state.documents];
     for (const doc of read) {
       if (!documents.some((d) => d.path === doc.path)) {
-        documents.push({ path: doc.path, name: fileName(doc.path), content: doc.content });
+        documents.push({
+          path: doc.path,
+          name: fileName(doc.path),
+          content: doc.content,
+          missing: false,
+        });
       }
     }
-    const last = paths[paths.length - 1];
+    const last = paths[paths.length - 1]!;
     setState({
       documents,
       activeDocument: documents.find((doc) => doc.path === last) ?? state.activeDocument,
     });
+    if (stale.has(last) && state.activeDocument?.path === last) await reread(last);
   }
 
   return {
@@ -105,13 +181,17 @@ export function createWorkspace(backend: Backend): Workspace {
       return state;
     },
     open,
-    activate(path) {
-      const doc = state.documents.find((d) => d.path === path);
-      if (doc && doc !== state.activeDocument) setState({ ...state, activeDocument: doc });
+    async activate(path) {
+      const doc = find(path);
+      if (!doc) return;
+      if (doc !== state.activeDocument) setState({ ...state, activeDocument: doc });
+      if (stale.has(path)) await reread(path);
     },
     close(path) {
       const index = state.documents.findIndex((d) => d.path === path);
       if (index < 0) return;
+      stale.delete(path);
+      scroll.delete(path);
       const documents = state.documents.filter((_, i) => i !== index);
       const activeDocument =
         state.activeDocument?.path === path
@@ -144,6 +224,23 @@ export function createWorkspace(backend: Backend): Workspace {
     },
     async openFromDialog() {
       await open(await backend.pickFiles());
+    },
+    async fileChanged(path) {
+      if (find(path)) await refresh(path);
+    },
+    markMissing(path) {
+      if (find(path) && !find(path)!.missing) update(path, { missing: true });
+    },
+    async markRestored(path) {
+      if (!find(path)) return;
+      update(path, { missing: false });
+      await refresh(path);
+    },
+    setScroll(path, top) {
+      if (find(path)) scroll.set(path, top);
+    },
+    scrollOf(path) {
+      return scroll.get(path) ?? 0;
     },
     subscribe(listener) {
       listeners.add(listener);

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { isMyGo } from "mygo-runtime";
-import { computed, onBeforeUnmount, ref, shallowRef, watchEffect } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, watch, watchEffect } from "vue";
 import DocumentList from "./components/DocumentList.vue";
 import DocumentView from "./components/DocumentView.vue";
 import FindBar from "./components/FindBar.vue";
 import OutlinePane from "./components/OutlinePane.vue";
 import PaneResizer from "./components/PaneResizer.vue";
+import { keepScroll } from "./components/keepScroll";
 import { Docs } from "./mygo";
 import { scrollToAnchor } from "./outline/outline";
 import { linkTarget } from "./render/links";
@@ -16,7 +17,7 @@ const { workspace, state } = useWorkspace();
 const active = computed(() => state.value.activeDocument);
 const content = ref<HTMLElement | null>(null);
 const outline = shallowRef<OutlineItem[]>([]);
-const shownOutline = computed(() => (active.value ? outline.value : []));
+const shownOutline = computed(() => (active.value && !active.value.missing ? outline.value : []));
 const sidebarWidth = ref(220);
 
 watchEffect(() => {
@@ -25,6 +26,31 @@ watchEffect(() => {
 
 // The anchor to scroll to once a Document opened from a link has rendered.
 let pendingAnchor: string | null = null;
+
+// Each Document's scroll position lives in the Workspace. It is put back on
+// switching Documents and after a re-render (a changed or restored file).
+let scroller: ReturnType<typeof keepScroll> | undefined;
+watch(content, (el) => {
+  scroller?.dispose();
+  scroller = el
+    ? keepScroll(el, (top) => {
+        const doc = active.value;
+        if (doc && !doc.missing) workspace.setScroll(doc.path, top);
+      })
+    : undefined;
+});
+watch(
+  [() => active.value?.path, () => active.value?.content, () => active.value?.missing],
+  () => {
+    const doc = active.value;
+    if (doc?.missing) pendingAnchor = null; // nothing rendered to scroll to
+    // A pending anchor (a followed link) scrolls once the render is in place.
+    if (doc && !doc.missing && pendingAnchor === null) scroller?.restore(workspace.scrollOf(doc.path));
+  },
+  { flush: "post" },
+);
+onBeforeUnmount(() => scroller?.dispose());
+
 const linkNotice = ref("");
 let linkNoticeTimer: ReturnType<typeof setTimeout> | undefined;
 onBeforeUnmount(() => clearTimeout(linkNoticeTimer));
@@ -37,8 +63,16 @@ function showLinkNotice(text: string) {
 
 function onRendered() {
   if (pendingAnchor === null || !content.value) return;
+  // The anchor wins over the restored scroll position for this render: it
+  // becomes the saved position, so a restore in either order lands there.
   scrollToAnchor(content.value, pendingAnchor, "auto");
   pendingAnchor = null;
+  const doc = active.value;
+  if (doc && !doc.missing) {
+    const top = content.value.scrollTop;
+    workspace.setScroll(doc.path, top);
+    scroller?.restore(top);
+  }
 }
 
 // Every link click in the Document goes through here, so the WebView never
@@ -95,8 +129,12 @@ function open() {
     <main ref="content" class="content" @click="onContentClick">
       <FindBar :root="content" :document="active" />
       <p v-if="linkNotice" class="link-notice" role="status">{{ linkNotice }}</p>
+      <div v-if="active?.missing" class="empty missing-notice">
+        <p>文件已不存在</p>
+        <p class="path">{{ active.path }}</p>
+      </div>
       <DocumentView
-        v-if="active"
+        v-else-if="active"
         :key="active.path"
         :document="active"
         @outline="outline = $event"

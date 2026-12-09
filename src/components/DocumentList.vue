@@ -33,8 +33,8 @@ onBeforeUnmount(() => {
       <li
         v-for="doc in state.documents"
         :key="doc.path"
-        :class="{ active: doc.path === state.activeDocument?.path }"
-        :title="doc.path"
+        :class="{ active: doc.path === state.activeDocument?.path, missing: doc.missing }"
+        :title="doc.missing ? `${doc.path} (文件已不存在)` : doc.path"
         @click="workspace.activate(doc.path)"
       >
         <span class="name">{{ workspace.displayName(doc.path) }}</span>

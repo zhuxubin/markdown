@@ -153,6 +153,12 @@ body {
   white-space: nowrap;
 }
 
+/* A Missing Document: its file is gone from disk. */
+.document-list li.missing .name {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
 .document-list .close {
   border: 0;
   background: none;
@@ -210,6 +216,14 @@ body {
   background: var(--bg);
   color: var(--muted);
   font-size: 0.9em;
+}
+
+.missing-notice .path {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  word-break: break-all;
+  user-select: text;
 }
 
 /* Rendered Markdown. */

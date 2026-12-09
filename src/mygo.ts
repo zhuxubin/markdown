@@ -10,6 +10,18 @@ export interface Doc {
   content: string;
 }
 
+/**
+ * DocFileEvent reports a change to the file of an open Document. Path is the
+ * Document's path exactly as the page passed it to WatchDocs.
+ */
+export interface DocFileEvent {
+  path: string;
+  kind: DocFileKind;
+}
+
+/** DocFileKind says what happened to an open Document's file on disk. */
+export type DocFileKind = "changed" | "missing" | "restored";
+
 /** PathStat says whether a path exists and whether it is a folder. */
 export interface PathStat {
   path: string;
@@ -47,6 +59,12 @@ export const Docs = {
    * command line since the last call, and clears the queue.
    */
   takePendingOpens: bind<[], string[]>("Docs.TakePendingOpens", () => []),
+  /**
+   * WatchDocs follows the files of the given open Documents, replacing the
+   * previous list: the page calls it whenever the Document List changes. It
+   * emits DocFile when one of them changes, goes missing or comes back.
+   */
+  watchDocs: bind<[string[]], void>("Docs.WatchDocs", (paths: string[]) => [paths]),
 } as const;
 
 // ---- Events ----
@@ -58,4 +76,9 @@ export const events = {
    * the command line; it then calls TakePendingOpens.
    */
   openRequested: event<{}>("open-requested"),
+  /**
+   * DocFile tells the page that an open Document's file changed, went missing
+   * or came back.
+   */
+  docFile: event<DocFileEvent>("doc-file"),
 } as const;
