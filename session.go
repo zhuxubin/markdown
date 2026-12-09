@@ -10,14 +10,19 @@ import (
 )
 
 // Session is what the page restores on the next launch: the Document List
-// in order with each Document's scroll position, the Active Document, and
-// the Document List's width. Window size is restored by the window's
-// StateKey. A zero width means the page's default. The Outline is not kept:
-// it starts collapsed on every launch.
+// in order with each Document's scroll position, the Active Document, the
+// Document List's width, and the mode with the editor pane's width. Window
+// size is restored by the window's StateKey. A zero width means the page's
+// default. The Outline is not kept: it starts collapsed on every launch.
 type Session struct {
 	Documents    []SessionDoc `json:"documents"`
 	Active       string       `json:"active"`
 	SidebarWidth int          `json:"sidebarWidth"`
+	// Mode is the window's last mode: "read" or "edit"; empty means "read".
+	Mode string `json:"mode"`
+	// EditorWidth is the width of the editor pane in edit mode, in pixels;
+	// 0 means the page's default.
+	EditorWidth int `json:"editorWidth"`
 }
 
 // SessionDoc is an open Document in a Session.

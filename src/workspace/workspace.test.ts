@@ -10,8 +10,13 @@ function fakeBackend(
   files: Record<string, string>,
   picked: string[] = [],
   { folders = [] as string[], pending = [] as string[] } = {},
-): Backend {
+): Backend & { written: { path: string; content: string }[]; quitCount: () => number } {
+  const written: { path: string; content: string }[] = [];
+  let quits = 0;
   return {
+    written,
+    quitCount: () => quits,
+    quit: async () => void quits++,
     pickFiles: async () => picked,
     statPaths: async (paths) =>
       paths.map((path) => ({
@@ -27,6 +32,10 @@ function fakeBackend(
       const content = files[path];
       if (content === undefined) throw new Error(`no such file: ${path}`);
       return { path, content };
+    },
+    writeDoc: async (path, content) => {
+      files[path] = content;
+      written.push({ path, content });
     },
   };
 }
@@ -53,6 +62,9 @@ describe("Workspace", () => {
       path: "/notes/plan.md",
       name: "plan.md",
       content: "# Plan",
+      draft: null,
+      eol: "LF",
+      externallyChanged: false,
       missing: false,
     });
   });
@@ -590,6 +602,9 @@ describe("Workspace", () => {
         path: "/a.md",
         name: "a.md",
         content: "a",
+        draft: null,
+        eol: "LF",
+        externallyChanged: false,
         missing: false,
       });
       expect(workspace.scrollOf("/c.md")).toBe(10);
@@ -693,6 +708,183 @@ describe("Workspace", () => {
       await workspace.restoreSession(saved);
 
       expect(workspace.exportSession()).toEqual(saved);
+    });
+  });
+
+  describe("editing", () => {
+    it("keeps edits as a draft until they are saved", async () => {
+      const backend = fakeBackend({ "/a.md": "# A\n" });
+      const workspace = createWorkspace(backend);
+      await workspace.open(["/a.md"]);
+
+      workspace.setDraft("/a.md", "# A\nMore\n");
+
+      expect(workspace.state.activeDocument?.draft).toBe("# A\nMore\n");
+      expect(workspace.hasUnsavedEdits()).toBe(true);
+      expect(backend.written).toEqual([]);
+    });
+
+    it("clears the draft when the text is back to the file's content", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a" }));
+      await workspace.open(["/a.md"]);
+      workspace.setDraft("/a.md", "ab");
+
+      workspace.setDraft("/a.md", "a");
+
+      expect(workspace.state.activeDocument?.draft).toBeNull();
+      expect(workspace.hasUnsavedEdits()).toBe(false);
+    });
+
+    it("writes the draft and makes it the content", async () => {
+      const backend = fakeBackend({ "/a.md": "a" });
+      const workspace = createWorkspace(backend);
+      await workspace.open(["/a.md"]);
+      workspace.setDraft("/a.md", "b");
+
+      expect(await workspace.save("/a.md")).toBe(true);
+
+      expect(backend.written).toEqual([{ path: "/a.md", content: "b" }]);
+      expect(workspace.state.activeDocument).toMatchObject({ content: "b", draft: null });
+      expect(workspace.hasUnsavedEdits()).toBe(false);
+    });
+
+    it("keeps the file's own line ending", async () => {
+      const backend = fakeBackend({ "/a.md": "one\r\ntwo\r\n" });
+      const workspace = createWorkspace(backend);
+      await workspace.open(["/a.md"]);
+
+      expect(workspace.state.activeDocument?.eol).toBe("CRLF");
+      workspace.setDraft("/a.md", "one\ntwo\nthree\n");
+      await workspace.save("/a.md");
+
+      expect(backend.written).toEqual([{ path: "/a.md", content: "one\r\ntwo\r\nthree\r\n" }]);
+    });
+
+    it("keeps edits typed while the file is being written", async () => {
+      const backend = fakeBackend({ "/a.md": "a" });
+      const workspace = createWorkspace(backend);
+      await workspace.open(["/a.md"]);
+      workspace.setDraft("/a.md", "b");
+
+      const saving = workspace.save("/a.md");
+      workspace.setDraft("/a.md", "bc");
+      await saving;
+
+      expect(workspace.state.activeDocument).toMatchObject({ content: "b", draft: "bc" });
+    });
+
+    it("says so, and keeps the draft, when the write fails", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const backend = fakeBackend({ "/a.md": "a" });
+      backend.writeDoc = async () => {
+        throw new Error("read-only");
+      };
+      const workspace = createWorkspace(backend);
+      await workspace.open(["/a.md"]);
+      workspace.setDraft("/a.md", "b");
+
+      expect(await workspace.save("/a.md")).toBe(false);
+
+      expect(workspace.state.notice).toBe("Could not save a.md");
+      expect(workspace.state.activeDocument?.draft).toBe("b");
+    });
+
+    it("does not read over a draft, but marks the file as changed externally", async () => {
+      const files = { "/a.md": "a" };
+      const workspace = createWorkspace(fakeBackend(files));
+      await workspace.open(["/a.md"]);
+      workspace.setDraft("/a.md", "mine");
+
+      files["/a.md"] = "theirs";
+      await workspace.fileChanged("/a.md");
+
+      expect(workspace.state.activeDocument).toMatchObject({
+        content: "a",
+        draft: "mine",
+        externallyChanged: true,
+      });
+    });
+
+    it("reads a changed file normally when there is no draft", async () => {
+      const files = { "/a.md": "a" };
+      const workspace = createWorkspace(fakeBackend(files));
+      await workspace.open(["/a.md"]);
+
+      files["/a.md"] = "new";
+      await workspace.fileChanged("/a.md");
+
+      expect(workspace.state.activeDocument).toMatchObject({ content: "new", externallyChanged: false });
+    });
+
+    it("reload puts the file's content back and drops the draft", async () => {
+      const files = { "/a.md": "a" };
+      const workspace = createWorkspace(fakeBackend(files));
+      await workspace.open(["/a.md"]);
+      workspace.setDraft("/a.md", "mine");
+      files["/a.md"] = "theirs";
+      await workspace.fileChanged("/a.md");
+
+      await workspace.reload("/a.md");
+
+      expect(workspace.state.activeDocument).toMatchObject({
+        content: "theirs",
+        draft: null,
+        externallyChanged: false,
+      });
+    });
+
+    it("does not take a draft for a Missing Document", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a" }));
+      await workspace.open(["/a.md"]);
+      workspace.markMissing("/a.md");
+
+      workspace.setDraft("/a.md", "b");
+
+      expect(workspace.state.activeDocument?.draft).toBeNull();
+    });
+
+    it("asks the view to sort out unsaved edits before quitting", async () => {
+      const backend = fakeBackend({ "/a.md": "a", "/b.md": "b" });
+      const workspace = createWorkspace(backend);
+      await workspace.open(["/a.md", "/b.md"]);
+      workspace.setDraft("/a.md", "a2");
+      workspace.setDraft("/b.md", "b2");
+
+      workspace.requestQuit();
+      expect(workspace.state.quitRequested).toBe(true);
+
+      await workspace.quit(true);
+
+      expect(backend.written).toHaveLength(2);
+      expect(workspace.state.quitRequested).toBe(false);
+      expect(backend.quitCount()).toBe(1);
+    });
+
+    it("keeps the app open when quitting with a draft that cannot be saved", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const backend = fakeBackend({ "/a.md": "a" });
+      backend.writeDoc = async () => {
+        throw new Error("read-only");
+      };
+      const workspace = createWorkspace(backend);
+      await workspace.open(["/a.md"]);
+      workspace.setDraft("/a.md", "b");
+
+      await workspace.quit(true);
+
+      expect(backend.quitCount()).toBe(0);
+    });
+
+    it("quits without saving when the user discards the drafts", async () => {
+      const backend = fakeBackend({ "/a.md": "a" });
+      const workspace = createWorkspace(backend);
+      await workspace.open(["/a.md"]);
+      workspace.setDraft("/a.md", "b");
+
+      await workspace.quit(false);
+
+      expect(backend.written).toEqual([]);
+      expect(backend.quitCount()).toBe(1);
     });
   });
 });

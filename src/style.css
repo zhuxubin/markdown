@@ -144,6 +144,17 @@ body {
   opacity: 0.6;
 }
 
+/* An unsaved change (a draft) on a Document in the list. */
+.document-list .dirty-dot {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.6em;
+}
+
+.document-list li.active .dirty-dot {
+  color: var(--on-accent);
+}
+
 .document-list .close {
   border: 0;
   background: none;
@@ -163,6 +174,221 @@ body {
 .document-list .close:hover {
   opacity: 1;
   background: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+/* The mode bar above the Document: the toolbar (edit mode) or the name (read
+   mode) on the left, the save state and the mode switch on the right. */
+.mode-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.mode-bar-title {
+  flex: 1;
+  min-width: 0;
+  padding-left: 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.85em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mode-bar-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.mode-bar-note {
+  color: var(--muted);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.mode-bar-end button {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.mode-bar-end button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The reading/editing switch. */
+.mode-switch {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.mode-switch button {
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.mode-switch button + button {
+  border-left: 1px solid var(--border);
+}
+
+.mode-switch button.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The Markdown toolbar (MarkdownToolbar.vue). */
+.markdown-toolbar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.toolbar-button {
+  position: relative;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.8em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toolbar-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.toolbar-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolbar-button--group {
+  margin-left: 8px;
+}
+
+.toolbar-button--group::before {
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  left: -5px;
+  width: 1px;
+  background: var(--border);
+  content: "";
+}
+
+/* Edit mode: the source on the left, the live preview on the right. */
+.edit-split {
+  display: grid;
+  grid-template-columns: var(--editor-width, 480px) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.editor-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.editor {
+  flex: 1;
+  min-height: 0;
+  padding: 24px 20px;
+  border: 0;
+  outline: none;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 2;
+  resize: none;
+}
+
+.preview {
+  min-width: 0;
+}
+
+/* The unsaved-changes question (ConfirmDialog.vue). */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, #000 35%, transparent);
+}
+
+.dialog {
+  width: min(420px, calc(100% - 48px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 12px 40px color-mix(in srgb, #000 30%, transparent);
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+  font-size: 1em;
+}
+
+.dialog p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dialog-actions button {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+.dialog-actions button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* The find bar on top, then the stage: the scrolling Document with the Outline over it. */

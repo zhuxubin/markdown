@@ -5,6 +5,7 @@
  * state themselves.
  */
 
+import { detectEol, toLf, withEol, type Eol } from "../edit/eol";
 import type { Doc, PathStat } from "../mygo";
 import { isMarkdownPath, type LinkTarget } from "../render/links";
 import { samePath } from "../render/paths";
@@ -14,6 +15,8 @@ export interface Backend {
   /** Shows the open dialog. Resolves to the chosen paths, empty if canceled. */
   pickFiles(): Promise<string[]>;
   readDoc(path: string): Promise<Doc>;
+  /** Replaces the file at `path` with `content`; only Markdown files are written. */
+  writeDoc(path: string, content: string): Promise<void>;
   /** Says, for each path in order, whether it exists and whether it is a folder. */
   statPaths(paths: string[]): Promise<PathStat[]>;
   /** Returns and clears the paths queued from Finder or File Explorer, the Dock or the command line. */
@@ -28,6 +31,8 @@ export interface Backend {
   setWindowTitle(title: string): Promise<void>;
   /** Opens an http(s) or mailto link with the system's default program. */
   openExternal(href: string): Promise<void>;
+  /** Quits the app, once the unsaved edits were saved or discarded. */
+  quit(): Promise<void>;
 }
 
 /** The window title while no Document is open. */
@@ -53,7 +58,18 @@ export interface Document {
   path: string;
   /** The file name shown to the user. */
   name: string;
+  /** The content on disk, with LF line endings. */
   content: string;
+  /**
+   * The edits that are not saved yet, with LF line endings; null while the
+   * Document has no unsaved change. The preview renders the draft when there
+   * is one.
+   */
+  draft: string | null;
+  /** The line ending the file uses, put back when the draft is saved. */
+  eol: Eol;
+  /** True when the file was changed on disk while a draft was open. */
+  externallyChanged: boolean;
   /** True for a Missing Document: its path no longer exists on disk. */
   missing: boolean;
 }
@@ -74,6 +90,8 @@ export interface WorkspaceState {
   readonly activeDocument: Document | null;
   /** A short message for the user (a dropped folder, a broken link), or null; it clears itself. */
   readonly notice: string | null;
+  /** True while the app waits for the user to deal with unsaved edits before quitting. */
+  readonly quitRequested: boolean;
 }
 
 export interface Workspace {
@@ -129,9 +147,30 @@ export interface Workspace {
   openFromDialog(): Promise<void>;
   /**
    * The file of the open Document at `path` was written. The Active Document
-   * is read again now; any other one when it next becomes active.
+   * is read again now; any other one when it next becomes active. With a
+   * draft open, the file is not read over it: the Document is marked as
+   * changed externally instead.
    */
   fileChanged(path: string): Promise<void>;
+  /** Records `text` as the Document's unsaved draft; a text equal to the file's content clears it. */
+  setDraft(path: string, text: string): void;
+  /**
+   * Writes the Document's draft to disk, keeping the file's line ending.
+   * Resolves to false, and says so in `notice`, when the write fails.
+   */
+  save(path: string): Promise<boolean>;
+  /** Saves every Document with a draft, in order. Resolves to false if one failed. */
+  saveAll(): Promise<boolean>;
+  /** Drops the draft and reads the file again, after an external change. */
+  reload(path: string): Promise<void>;
+  /** Whether any open Document has unsaved edits. */
+  hasUnsavedEdits(): boolean;
+  /** The native quit was held because of unsaved edits (see Backend.quit); the view asks what to do. */
+  requestQuit(): void;
+  /** The user chose to keep working: the held quit is dropped. */
+  cancelQuit(): void;
+  /** Quits the app, saving the drafts first when `saveDrafts`; a failed save keeps the app open. */
+  quit(saveDrafts: boolean): Promise<void>;
   /** The file of the open Document at `path` is gone: it becomes a Missing Document. */
   markMissing(path: string): void;
   /** The file of a Missing Document is back: it becomes a normal Document again and is read again. */
@@ -154,7 +193,12 @@ export interface Workspace {
 }
 
 export function createWorkspace(backend: Backend): Workspace {
-  let state: WorkspaceState = { documents: [], activeDocument: null, notice: null };
+  let state: WorkspaceState = {
+    documents: [],
+    activeDocument: null,
+    notice: null,
+    quitRequested: false,
+  };
   const listeners = new Set<(state: WorkspaceState) => void>();
   /** Open Documents whose file changed since their content was read. */
   const stale = new Set<string>();
@@ -211,14 +255,26 @@ export function createWorkspace(backend: Backend): Workspace {
   /** Reads the file of the open Document at `path` again. A failed read leaves it as it was. */
   async function reread(path: string) {
     stale.delete(path);
-    let content: string;
+    let file: ReadFile;
     try {
-      ({ content } = await backend.readDoc(path));
+      file = await readFile(backend, path);
     } catch {
       // Gone again, or unreadable; the watch reports it if it is missing.
       return;
     }
-    update(path, { content, missing: false });
+    const doc = find(path);
+    if (!doc) return;
+    if (doc.draft !== null && file.text !== doc.content) {
+      // Someone else wrote the file: keep the draft and let the user decide.
+      update(path, { externallyChanged: true, missing: false });
+      return;
+    }
+    update(path, {
+      content: file.text,
+      eol: file.eol,
+      externallyChanged: false,
+      missing: false,
+    });
   }
 
   /** Reads the Document at `path` now if it is active, else when it next becomes active. */
@@ -240,18 +296,69 @@ export function createWorkspace(backend: Backend): Workspace {
     return state.activeDocument !== null && samePath(state.activeDocument.path, path);
   }
 
+  /** Saves in flight, so a second ⌘S while the first writes does not write again. */
+  const saving = new Map<string, Promise<boolean>>();
+
+  /** Writes the draft of the Document at `path` to disk; see `save`. */
+  async function writeDraft(path: string): Promise<boolean> {
+    const doc = find(path);
+    if (!doc || doc.draft === null) return true;
+    const draft = doc.draft;
+    try {
+      await backend.writeDoc(path, withEol(draft, doc.eol));
+    } catch (err) {
+      console.error("could not save the Document", err);
+      notify(`Could not save ${doc.name}`);
+      return false;
+    }
+    const latest = find(path);
+    if (latest) {
+      update(path, {
+        content: draft,
+        // Anything typed while the file was being written stays a draft.
+        draft: latest.draft === draft ? null : latest.draft,
+        externallyChanged: false,
+        missing: false,
+      });
+    }
+    return true;
+  }
+
+  /** Writes the draft at `path`, at most once at a time. */
+  function save(path: string): Promise<boolean> {
+    const inFlight = saving.get(path);
+    if (inFlight) return inFlight;
+    const write = writeDraft(path).finally(() => saving.delete(path));
+    saving.set(path, write);
+    return write;
+  }
+
+  /** Saves every Document with a draft, in order. */
+  async function saveAll(): Promise<boolean> {
+    for (const doc of [...state.documents]) {
+      if (doc.draft === null) continue;
+      if (!(await save(doc.path))) return false;
+    }
+    return true;
+  }
+
   async function open(paths: string[]) {
     if (paths.length === 0) return;
     const toRead = paths.filter((path, i) => !find(path) && paths.findIndex((p) => samePath(p, path)) === i);
-    const read = await Promise.all(toRead.map((path) => backend.readDoc(path)));
+    const read = await Promise.all(
+      toRead.map(async (path) => ({ path, ...(await readFile(backend, path)) })),
+    );
     const documents = [...state.documents];
-    for (const doc of read) {
+    for (const { path, text, eol } of read) {
       // Another open may have added it while this one was reading.
-      if (!find(doc.path)) {
+      if (!find(path)) {
         documents.push({
-          path: doc.path,
-          name: fileName(doc.path),
-          content: doc.content,
+          path,
+          name: fileName(path),
+          content: text,
+          draft: null,
+          eol,
+          externallyChanged: false,
           missing: false,
         });
       }
@@ -336,8 +443,35 @@ export function createWorkspace(backend: Backend): Workspace {
     async fileChanged(path) {
       if (find(path)) await refresh(path);
     },
+    setDraft(path, text) {
+      const doc = find(path);
+      if (!doc || doc.missing) return;
+      const draft = text === doc.content ? null : text;
+      if (draft !== doc.draft) update(path, { draft });
+    },
+    save,
+    saveAll,
+    async reload(path) {
+      if (!find(path)) return;
+      update(path, { draft: null, externallyChanged: false });
+      await reread(path);
+    },
+    hasUnsavedEdits() {
+      return state.documents.some((doc) => doc.draft !== null);
+    },
+    requestQuit() {
+      setState({ ...state, quitRequested: true });
+    },
+    cancelQuit() {
+      setState({ ...state, quitRequested: false });
+    },
+    async quit(saveDrafts) {
+      if (saveDrafts && !(await saveAll())) return;
+      setState({ ...state, quitRequested: false });
+      await backend.quit();
+    },
     markMissing(path) {
-      if (find(path)?.missing === false) update(path, { missing: true });
+      if (find(path)?.missing === false) update(path, { missing: true, externallyChanged: false });
     },
     async markRestored(path) {
       if (!find(path)) return;
@@ -363,10 +497,26 @@ export function createWorkspace(backend: Backend): Workspace {
       const documents = await Promise.all(
         saved.map(async ({ path }): Promise<Document> => {
           try {
-            const { content } = await backend.readDoc(path);
-            return { path, name: fileName(path), content, missing: false };
+            const { text, eol } = await readFile(backend, path);
+            return {
+              path,
+              name: fileName(path),
+              content: text,
+              draft: null,
+              eol,
+              externallyChanged: false,
+              missing: false,
+            };
           } catch {
-            return { path, name: fileName(path), content: "", missing: true };
+            return {
+              path,
+              name: fileName(path),
+              content: "",
+              draft: null,
+              eol: "LF",
+              externallyChanged: false,
+              missing: true,
+            };
           }
         }),
       );
@@ -384,6 +534,18 @@ export function createWorkspace(backend: Backend): Workspace {
       return () => listeners.delete(listener);
     },
   };
+}
+
+/** A file read from disk: its text with LF line endings, and the ending it uses. */
+interface ReadFile {
+  text: string;
+  eol: Eol;
+}
+
+/** Reads a Document's file, normalizing its line endings like the editor holds them. */
+async function readFile(backend: Backend, path: string): Promise<ReadFile> {
+  const { content } = await backend.readDoc(path);
+  return { text: toLf(content), eol: detectEol(content) };
 }
 
 /**

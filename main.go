@@ -40,9 +40,28 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// The page holds the drafts, so it answers whether there are unsaved
+	// edits; a quit or a window close waits for it to save or discard them.
+	docs.pageHasUnsavedEdits = func() bool {
+		w := window.Load()
+		if w == nil || w.IsDestroyed() {
+			return false
+		}
+		unsaved, err := mygo.EvalAs[bool](w.Page(), "return window.hasUnsavedEdits?.() === true")
+		if err != nil {
+			// The page cannot answer: let the quit through rather than trap the user.
+			log.Printf("quit: could not ask the page for unsaved edits: %v", err)
+			return false
+		}
+		return unsaved
+	}
+
 	// The page saves the Session throttled; on quit, take its final copy so
 	// the last moments (a scroll, a switch) are not lost.
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
+		if docs.HoldQuit(e) {
+			return
+		}
 		docs.flushSession(func() (Session, error) {
 			w := window.Load()
 			if w == nil || w.IsDestroyed() {
@@ -52,7 +71,10 @@ func main() {
 		})
 	})
 	mygo.App.OnQuitCanceled(docs.quitCanceled)
-	mygo.App.SetMenu(appMenu(func() { _ = OpenDialogRequested.Broadcast(struct{}{}) }))
+	mygo.App.SetMenu(appMenu(
+		func() { _ = OpenDialogRequested.Broadcast(struct{}{}) },
+		func() { _ = SaveRequested.Broadcast(struct{}{}) },
+	))
 
 	mygo.App.WhenReady(func() {
 		w := mygo.NewWindow(mygo.WindowOptions{
@@ -66,6 +88,13 @@ func main() {
 			BackgroundColor: "light-dark(#ffffff, #1e1e1e)", // --bg in src/style.css
 		})
 		keepPageInApp(w.Page(), nativeShell{})
+		// Closing the window destroys the page before OnBeforeQuit runs, so
+		// the close is held here while the page deals with unsaved edits.
+		w.OnClose(func(e *mygo.CloseEvent) {
+			if docs.HoldForUnsavedEdits() {
+				e.PreventDefault()
+			}
+		})
 		window.Store(w)
 	})
 	if err := mygo.App.Run(); err != nil {

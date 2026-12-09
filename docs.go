@@ -2,8 +2,12 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/egoist/mygo"
 )
@@ -32,11 +36,24 @@ type Docs struct {
 	sessionMu   sync.Mutex
 	// sessionFinal is set once the Session was saved on quit.
 	sessionFinal bool
+
+	// quitAllowed is set once the page dealt with its unsaved edits and
+	// asked to quit, so the same guard lets the quit through.
+	quitAllowed atomic.Bool
+	// pageHasUnsavedEdits asks the page whether it holds unsaved edits;
+	// main.go sets it, tests replace it.
+	pageHasUnsavedEdits func() bool
+	// emitConfirmQuit sends ConfirmQuit; tests capture it instead.
+	emitConfirmQuit func()
 }
 
 // OpenRequested tells the page that files arrived from Finder or File
 // Explorer, the Dock or the command line; it then calls TakePendingOpens.
 var OpenRequested = mygo.NewEvent[struct{}]("open-requested")
+
+// ConfirmQuit asks the page to deal with its unsaved edits before the app
+// quits or its window closes: save them, discard them, or cancel.
+var ConfirmQuit = mygo.NewEvent[struct{}]("confirm-quit")
 
 // Dialog asks the user to pick Markdown files. It is an interface so tests
 // can replace the native dialog, which needs a running app.
@@ -58,9 +75,10 @@ type Doc struct {
 // NewDocs returns the service using the given dialog.
 func NewDocs(dialog Dialog) *Docs {
 	d := &Docs{
-		dialog:   dialog,
-		announce: func() { _ = OpenRequested.Broadcast(struct{}{}) },
-		emitFile: func(e DocFileEvent) { _ = DocFile.Broadcast(e) },
+		dialog:          dialog,
+		announce:        func() { _ = OpenRequested.Broadcast(struct{}{}) },
+		emitFile:        func(e DocFileEvent) { _ = DocFile.Broadcast(e) },
+		emitConfirmQuit: func() { _ = ConfirmQuit.Broadcast(struct{}{}) },
 
 		sessionFile: userDataSessionFile,
 	}
@@ -131,6 +149,59 @@ func (d *Docs) ReadDoc(path string) (Doc, error) {
 		return Doc{}, err
 	}
 	return Doc{Path: path, Content: string(content)}, nil
+}
+
+// WriteDoc replaces the content of the Markdown file at path. Only Markdown
+// files are written: the page saves a Document it opened, never a path of
+// its own choosing.
+func (d *Docs) WriteDoc(path, content string) error {
+	if !isMarkdownPath(path) {
+		return fmt.Errorf("not a Markdown file: %s", path)
+	}
+	return os.WriteFile(path, []byte(content), 0o644)
+}
+
+// isMarkdownPath reports whether path has one of markdownExtensions.
+func isMarkdownPath(path string) bool {
+	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(path), "."))
+	for _, markdown := range markdownExtensions {
+		if ext == markdown {
+			return true
+		}
+	}
+	return false
+}
+
+// HoldQuit reports whether the quit must wait for the page, preventing it
+// when so: the page holds unsaved edits and is asked (ConfirmQuit) to save
+// them, discard them or cancel. It never holds when the OS ends the session,
+// because that quit cannot be canceled.
+func (d *Docs) HoldQuit(e *mygo.QuitEvent) bool {
+	if e.SessionEnding || !d.HoldForUnsavedEdits() {
+		return false
+	}
+	e.PreventDefault()
+	return true
+}
+
+// HoldForUnsavedEdits reports whether the page must deal with unsaved edits
+// before a quit or a window close proceeds; it then asks the page to.
+func (d *Docs) HoldForUnsavedEdits() bool {
+	if d.quitAllowed.Load() || d.pageHasUnsavedEdits == nil {
+		return false
+	}
+	if !d.pageHasUnsavedEdits() {
+		return false
+	}
+	d.emitConfirmQuit()
+	return true
+}
+
+// QuitApp quits the app. The page calls it once it saved or discarded the
+// unsaved edits it was asked about (ConfirmQuit).
+func (d *Docs) QuitApp() {
+	d.quitAllowed.Store(true)
+	mygo.App.Quit()
 }
 
 // nativeDialog is the real Dialog, shown as a sheet on the calling window.

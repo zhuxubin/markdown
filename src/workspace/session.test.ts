@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sessionSaver, startSession, type Session, type SessionBackend } from "./session";
+import {
+  sessionSaver,
+  startSession,
+  type Session,
+  type SessionBackend,
+  type StoredSession,
+} from "./session";
 import { createWorkspace } from "./workspace";
 
 function session(active: string): Session {
@@ -7,6 +13,8 @@ function session(active: string): Session {
     documents: [{ path: active, scroll: 0 }],
     active,
     sidebarWidth: 220,
+    mode: "read",
+    editorWidth: 480,
   };
 }
 
@@ -80,10 +88,10 @@ describe("startSession", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  function fakeSessionBackend(stored: Session | null) {
+  function fakeSessionBackend(stored: StoredSession | null) {
     const saved: Session[] = [];
     const backend: SessionBackend = {
-      loadSession: async () => stored ?? { documents: [], active: "", sidebarWidth: 0 },
+      loadSession: async () => stored ?? { documents: [], active: "" },
       saveSession: async (s) => void saved.push(s),
     };
     return { backend, saved };
@@ -93,21 +101,37 @@ describe("startSession", () => {
     createWorkspace({
       pickFiles: async () => [],
       readDoc: async (path) => ({ path, content: files[path] ?? "" }),
+      writeDoc: async () => {},
       statPaths: async () => [],
       takePendingOpens: async () => [],
       watchDocs: async () => {},
       setWindowTitle: async () => {},
       openExternal: async () => {},
+      quit: async () => {},
     });
 
   it("restores the saved Document List and layout", async () => {
     const workspace = workspaceOf({ "/a.md": "a" });
-    const { backend } = fakeSessionBackend({ ...session("/a.md"), sidebarWidth: 300 });
+    const { backend } = fakeSessionBackend({
+      ...session("/a.md"),
+      sidebarWidth: 300,
+      mode: "edit",
+      editorWidth: 520,
+    });
 
     const handle = await startSession(workspace, backend);
 
     expect(workspace.state.activeDocument?.path).toBe("/a.md");
-    expect(handle.layout).toEqual({ sidebarWidth: 300 });
+    expect(handle.layout).toEqual({ sidebarWidth: 300, mode: "edit", editorWidth: 520 });
+  });
+
+  it("starts reading when the saved Session has no mode", async () => {
+    const workspace = workspaceOf({ "/a.md": "a" });
+    const { backend } = fakeSessionBackend({ documents: [], active: "" });
+
+    const handle = await startSession(workspace, backend);
+
+    expect(handle.layout).toEqual({ sidebarWidth: 220, mode: "read", editorWidth: 480 });
   });
 
   it("saves the Session, throttled, when the Workspace or the layout changes", async () => {
@@ -117,11 +141,18 @@ describe("startSession", () => {
 
     await workspace.open(["/b.md"]);
     handle.layout.sidebarWidth = 260;
+    handle.layout.mode = "edit";
     handle.changed();
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(saved).toEqual([
-      { documents: [{ path: "/b.md", scroll: 0 }], active: "/b.md", sidebarWidth: 260 },
+      {
+        documents: [{ path: "/b.md", scroll: 0 }],
+        active: "/b.md",
+        sidebarWidth: 260,
+        mode: "edit",
+        editorWidth: 480,
+      },
     ]);
     expect(handle.snapshot()).toEqual(saved[0]);
   });
@@ -133,6 +164,6 @@ describe("startSession", () => {
     await workspace.open(["/a.md"]);
     handle.changed();
 
-    expect(handle.layout).toEqual({ sidebarWidth: 220 });
+    expect(handle.layout).toEqual({ sidebarWidth: 220, mode: "read", editorWidth: 480 });
   });
 });

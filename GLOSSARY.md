@@ -1,6 +1,6 @@
 # Markdown 查看器
 
-一个只读的桌面 Markdown 查看器：打开本地 Markdown 文件，渲染出来阅读，并重点保证 Mermaid 图的渲染质量。
+一个桌面 Markdown 查看器：打开本地 Markdown 文件，渲染出来阅读，并重点保证 Mermaid 图的渲染质量。也可以切到编辑模式改文件，改动由用户显式保存。
 
 ## Language
 
@@ -31,3 +31,29 @@ _Avoid_: 图片、Mermaid 块、流程图（流程图只是其中一种）
 **Session（会话）**:
 程序退出时保存的 **Document List** 和 **Active Document**，下次启动时恢复。
 _Avoid_: 工作区、历史记录
+
+**Mode（模式）**:
+窗口当前是 **Read Mode** 还是 **Edit Mode**。整个窗口只有一个模式，切换 **Document** 不改变它，并随 **Session** 保存。
+_Avoid_: 视图、状态、布局
+
+**Read Mode（阅读模式）**:
+只看渲染结果的模式，内容区占据整个窗口。
+
+**Edit Mode（编辑模式）**:
+左侧编辑 Markdown 源码、右侧实时预览渲染结果的模式，两栏之间可以拖动调整宽度。
+_Avoid_: 编辑视图、分屏
+
+**Editor（编辑器）**:
+**Edit Mode** 左侧的源码输入区，持有光标和选区。
+
+**Toolbar（工具栏）**:
+**Edit Mode** 下窗口顶部那一栏的左侧部分，按钮对 **Editor** 的选区套用 Markdown 语法。
+_Avoid_: 菜单、按钮栏
+
+**Draft（草稿）**:
+**Editor** 里改了、还没写进磁盘的内容；每个 **Document** 至多一个。有草稿时预览渲染草稿，**Document List** 上打一个点。
+_Avoid_: 缓存、未保存文件
+
+**Unsaved Change（未保存改动）**:
+**Draft** 存在的状态。离开 **Document**、关闭它或退出程序前，用户要决定保存还是丢弃。
+_Avoid_: 脏数据、未提交

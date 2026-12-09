@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/egoist/mygo"
 )
 
 func TestReadDocReturnsTheFileContent(t *testing.T) {
@@ -104,6 +106,98 @@ func TestStatPathsTellsFilesFromFoldersAndMissingPaths(t *testing.T) {
 type fakeDialog struct{ paths []string }
 
 func (f fakeDialog) OpenMarkdown(context.Context) ([]string, error) { return f.paths, nil }
+
+func TestWriteDocReplacesTheFileContent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "note.md")
+	if err := os.WriteFile(path, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := NewDocs(fakeDialog{}).WriteDoc(path, "# New\n"); err != nil {
+		t.Fatalf("WriteDoc: %v", err)
+	}
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != "# New\n" {
+		t.Fatalf("got %q", content)
+	}
+}
+
+func TestWriteDocCreatesAFileThatWentMissing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "note.markdown")
+
+	if err := NewDocs(fakeDialog{}).WriteDoc(path, "back"); err != nil {
+		t.Fatalf("WriteDoc: %v", err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWriteDocRefusesAFileThatIsNotMarkdown(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.txt")
+
+	if err := NewDocs(fakeDialog{}).WriteDoc(path, "x"); err == nil {
+		t.Fatal("expected an error")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("the file was written: %v", err)
+	}
+}
+
+func TestQuitIsHeldWhileThePageHasUnsavedEdits(t *testing.T) {
+	docs := NewDocs(fakeDialog{})
+	asked := 0
+	docs.emitConfirmQuit = func() { asked++ }
+	docs.pageHasUnsavedEdits = func() bool { return true }
+	e := &mygo.QuitEvent{}
+
+	if !docs.HoldQuit(e) {
+		t.Fatal("HoldQuit did not hold")
+	}
+	if !e.DefaultPrevented() || asked != 1 {
+		t.Fatalf("prevented %v, asked %d", e.DefaultPrevented(), asked)
+	}
+}
+
+func TestQuitProceedsWithoutUnsavedEdits(t *testing.T) {
+	docs := NewDocs(fakeDialog{})
+	docs.pageHasUnsavedEdits = func() bool { return false }
+	e := &mygo.QuitEvent{}
+
+	if docs.HoldQuit(e) || e.DefaultPrevented() {
+		t.Fatal("HoldQuit held a clean quit")
+	}
+}
+
+func TestQuitIsNotHeldWhenTheOSEndsTheSession(t *testing.T) {
+	docs := NewDocs(fakeDialog{})
+	docs.pageHasUnsavedEdits = func() bool { return true }
+	e := &mygo.QuitEvent{SessionEnding: true}
+
+	if docs.HoldQuit(e) || e.DefaultPrevented() {
+		t.Fatal("HoldQuit held a session-ending quit")
+	}
+}
+
+func TestAWindowCloseIsHeldOnlyForUnsavedEdits(t *testing.T) {
+	docs := NewDocs(fakeDialog{})
+	unsaved := true
+	docs.pageHasUnsavedEdits = func() bool { return unsaved }
+	asked := 0
+	docs.emitConfirmQuit = func() { asked++ }
+
+	if !docs.HoldForUnsavedEdits() || asked != 1 {
+		t.Fatalf("held %v, asked %d", true, asked)
+	}
+	unsaved = false
+	if docs.HoldForUnsavedEdits() {
+		t.Fatal("held a close without unsaved edits")
+	}
+}
 
 // fakeWindow records the titles it was given, instead of a native window.
 type fakeWindow struct{ titles []string }

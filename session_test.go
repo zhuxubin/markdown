@@ -36,6 +36,25 @@ func TestASavedSessionLoadsBackTheSame(t *testing.T) {
 	}
 }
 
+func TestASessionRemembersTheModeAndTheEditorWidth(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.json")
+	saved := Session{
+		Documents:   []SessionDoc{{Path: "/a.md"}},
+		Active:      "/a.md",
+		Mode:        "edit",
+		EditorWidth: 520,
+	}
+
+	if err := docsWithSessionAt(path).SaveSession(saved); err != nil {
+		t.Fatalf("SaveSession: %v", err)
+	}
+	got := docsWithSessionAt(path).LoadSession()
+
+	if got.Mode != "edit" || got.EditorWidth != 520 {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestASessionFromAnOlderVersionStillLoads(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "session.json")
 	old := `{"documents":[{"path":"/a.md","scroll":5}],"active":"/a.md","sidebarWidth":300,"outlineWidth":200,"outlineHidden":true}`

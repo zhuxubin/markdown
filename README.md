@@ -2,18 +2,20 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A read-only desktop viewer for local Markdown files, for macOS (Apple Silicon and Intel) and Windows, built for technical documents with a lot of Mermaid diagrams. Open several files, switch between them in a list, and read them with a clean render, a floating heading Outline and diagrams that hold up in dark mode and at any size. It never edits your files.
+A desktop viewer for local Markdown files, for macOS (Apple Silicon and Intel) and Windows, built for technical documents with a lot of Mermaid diagrams. Open several files, switch between them in a list, and read them with a clean render, a floating heading Outline and diagrams that hold up in dark mode and at any size. It can also edit them: a source editor on the left, a live preview on the right, and a Markdown toolbar. Files are written only when you save.
 
 ## Features
 
-- **Document List**: the open files on the left, in the order you opened them. Click to switch, close any one, and tell same-named files apart by their parent folder. Hover for the full path; drag the edge to resize.
+- **Document List**: the open files on the left, in the order you opened them. Click to switch, close any one, and tell same-named files apart by their parent folder. A dot marks an unsaved change. Hover for the full path; drag the edge to resize.
 - **Opening files**: with File › Open… (⌘O / Ctrl+O) in the menu bar (several at once), by dragging files onto the window, or from Finder or File Explorer ("Open With" or a double-click on `.md` / `.markdown`). A running app takes the file into its window instead of starting a second copy.
+- **Reading and editing**: a Read / Edit switch in the bar above the Document (⌘E / Ctrl+E). Edit mode splits the content into the Markdown source on the left and its live preview on the right; drag the divider to resize, and the width is remembered.
+- **Editing**: a plain text editor with a Markdown toolbar (bold, italic, strikethrough, inline code, headings, quote, bullet, numbered and task lists, link, image, code block, table, divider, undo, redo) and the matching shortcuts (⌘B / ⌘I / ⌘K). Tab indents. Nothing is written to disk until you save with File › Save (⌘S / Ctrl+S), the Save button or the toolbar, so a file's line endings survive untouched.
 - **Rendering**: GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks, footnotes), syntax-highlighted code, hidden YAML front-matter, and inline HTML with scripts stripped.
 - **Diagrams**: every Mermaid diagram type. A broken diagram shows its error and source in place while the rest of the Document renders. Colors follow the light/dark theme; click a diagram to zoom and pan, and copy its source with one click. Diagrams render as they scroll into view, so long Documents open at once.
 - **Outline**: the H1–H4 headings, collapsed into a button in the content's top-right corner; click it to open them as a floating panel over the Document. Click a heading to scroll smoothly (the panel stays open), see the heading you are reading highlighted, and fold branches. Click the Document to collapse it. Hidden when a Document has no headings.
 - **Links and images**: local images by relative or absolute path; `#anchor` links scroll within the Document; links to another `.md` open it in the app (and scroll to its anchor); `http(s)` links open in your browser.
-- **Live reload**: a file saved in another editor re-renders and keeps its scroll position. A deleted file stays in the list as missing and comes back when the file does.
-- **Session**: on relaunch, the Document List, the Active Document, each Document's scroll position, the window size and the Document List's width come back. The Outline starts collapsed.
+- **Live reload**: a file saved in another editor re-renders and keeps its scroll position. While you have unsaved changes it is not read over them: the bar offers a Reload instead. A deleted file stays in the list as missing and comes back when the file does.
+- **Session**: on relaunch, the Document List, the Active Document, each Document's scroll position, the window size, the Document List's width and the Read / Edit mode come back. The Outline starts collapsed.
 - **Theme and find**: follows the system light/dark mode live. Cmd+F (Ctrl+F on Windows) finds in the Document, with a match count and Enter / Shift+Enter to step through matches.
 
 ## Tech Stack
@@ -28,7 +30,7 @@ A read-only desktop viewer for local Markdown files, for macOS (Apple Silicon an
 | Safety | [DOMPurify](https://github.com/cure53/DOMPurify) | Stripping scripts and event handlers from rendered HTML |
 | Tooling | [Bun](https://bun.sh), [Vitest](https://vitest.dev) + jsdom, vue-tsc, stylelint, `go test` | Package management, tests, type and style checks |
 
-All Markdown rendering happens in the frontend; the Go service only provides local capabilities such as reading files, watching them and serving local images. See [ADR 0001](docs/adr/0001-render-markdown-in-frontend.md) for why, and [`GLOSSARY.md`](GLOSSARY.md) for the terms used in the code.
+All Markdown rendering happens in the frontend, so the editing preview and the reading view share one pipeline; the Go service only provides local capabilities such as reading and writing files, watching them and serving local images. See [ADR 0001](docs/adr/0001-render-markdown-in-frontend.md) and [ADR 0002](docs/adr/0002-edit-in-frontend-save-explicitly.md) for why, and [`GLOSSARY.md`](GLOSSARY.md) for the terms used in the code.
 
 ## Platforms
 

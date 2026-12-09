@@ -2,15 +2,18 @@
 
 [English](README.md) | 简体中文
 
-一个只读的桌面 Markdown 查看器，支持 macOS（Apple Silicon 和 Intel）和 Windows，用来阅读本地 Markdown 文件，特别适合含有大量 Mermaid 图的技术文档。可以同时打开多个文件，在左侧列表里切换。渲染排版整洁，标题大纲以悬浮面板显示。图表在暗色模式下看得清，多大的图都能放大细看。它不会修改你的文件。
+一个桌面 Markdown 查看器，支持 macOS（Apple Silicon 和 Intel）和 Windows，用来阅读本地 Markdown 文件，特别适合含有大量 Mermaid 图的技术文档。可以同时打开多个文件，在左侧列表里切换。渲染排版整洁，标题大纲以悬浮面板显示。图表在暗色模式下看得清，多大的图都能放大细看。也可以编辑：左边写 Markdown 源码，右边实时预览，顶部有工具栏。改动只有在你保存时才写入文件。
 
 ## 功能
 
 - **Document List（文档列表）**：左侧按打开顺序列出已打开的文件。
   - 点击切换，任意一项都可以单独关闭。
   - 同名文件会附上父目录名，方便区分。
+  - 有未保存的改动时，条目上打一个点。
   - 鼠标悬停显示完整路径，拖动边缘可以调整宽度。
 - **打开文件**：有三种方式：用菜单栏的 File › Open…（⌘O / Ctrl+O，可多选）、把文件拖进窗口、在 Finder 或文件资源管理器里“打开方式”或双击 `.md` / `.markdown`。程序已在运行时，新文件会加进原有窗口，不会再启动一个程序。
+- **阅读与编辑**：文档上方有一条栏，右侧是 Read / Edit 切换（⌘E / Ctrl+E）。编辑模式下内容区分成左右两栏：左边是 Markdown 源码，右边是实时预览；拖动中间的分隔条可以调整宽度，宽度会被记住。
+- **编辑**：一个朴素的文本编辑器，顶部带 Markdown 工具栏（粗体、斜体、删除线、行内代码，标题，引用，无序/有序/任务列表，链接、图片、代码块、表格、分隔线，撤销、重做），常用操作有快捷键（⌘B / ⌘I / ⌘K），Tab 缩进。只有用 File › Save（⌘S / Ctrl+S）、Save 按钮或工具栏保存时才写文件，文件原有的换行符（Windows 的 CRLF）保持不变。
 - **渲染**：
   - 支持 GitHub Flavored Markdown，包括表格、任务列表、删除线、自动链接和脚注。
   - 代码块按语言高亮。
@@ -34,8 +37,9 @@
   - `http(s)` 链接用默认浏览器打开。
 - **自动刷新**：
   - 用其他编辑器保存文件后，文档自动重新渲染，并保持滚动位置。
+  - 有未保存的改动时不会覆盖：栏上会出现“Changed on disk”，点 Reload 才丢弃草稿重读。
   - 文件被删除后，它仍留在列表中，标记为丢失；文件恢复后自动变回正常文档。
-- **Session（会话）**：重启后恢复 Document List、Active Document（当前文档）、每个文档的滚动位置、窗口大小和左侧栏宽度。Outline 每次启动都是收起的。
+- **Session（会话）**：重启后恢复 Document List、Active Document（当前文档）、每个文档的滚动位置、窗口大小、左侧栏宽度和阅读/编辑模式。Outline 每次启动都是收起的。
 - **主题与查找**：
   - 亮色/暗色模式实时跟随系统。
   - Cmd+F（Windows 上是 Ctrl+F）在文档内查找，显示匹配数，按 Enter / Shift+Enter 在匹配之间跳转。
@@ -45,14 +49,14 @@
 | 部分 | 技术 | 作用 |
 | --- | --- | --- |
 | 桌面外壳 | [MyGo](https://mygo.run) `1.0.0-beta.9`、Go | 基于系统 WebView 的原生窗口（macOS 用 WKWebView，Windows 用 WebView2）；负责文件对话框、拖放、“用此程序打开”、单实例、文件监听和 Session 存储 |
-| 界面 | [Vue 3](https://vuejs.org)、[TypeScript](https://www.typescriptlang.org)、[Vite](https://vite.dev) | 实现 Document List、内容区、Outline 和查找栏 |
+| 界面 | [Vue 3](https://vuejs.org)、[TypeScript](https://www.typescriptlang.org)、[Vite](https://vite.dev) | 实现 Document List、内容区、编辑器、工具栏、Outline 和查找栏 |
 | Markdown | [markdown-it](https://github.com/markdown-it/markdown-it)，以及 [@mdit](https://mdit-plugins.github.io) 的脚注、任务列表插件 | 把 GFM 解析成 HTML 和 Outline |
 | 代码高亮 | [Shiki](https://shiki.style) | VS Code 同款高亮；不常用的语言按需加载 |
 | 图表 | [Mermaid](https://mermaid.js.org) | 渲染 `mermaid` 代码块；懒加载，并跟随当前主题 |
 | 安全 | [DOMPurify](https://github.com/cure53/DOMPurify) | 从渲染出的 HTML 中移除脚本和事件属性 |
 | 工具链 | [Bun](https://bun.sh)、[Vitest](https://vitest.dev) + jsdom、vue-tsc、stylelint、`go test` | 包管理、测试、类型检查和样式检查 |
 
-Markdown 渲染全部在前端完成。Go 服务只提供本地能力，比如读文件、监听文件变化、提供本地图片。原因见 [ADR 0001](docs/adr/0001-render-markdown-in-frontend.md)，代码中用到的术语见 [`GLOSSARY.md`](GLOSSARY.md)。
+Markdown 渲染全部在前端完成，所以编辑时的预览和阅读共用同一条渲染链路。Go 服务只提供本地能力，比如读写文件、监听文件变化、提供本地图片。原因见 [ADR 0001](docs/adr/0001-render-markdown-in-frontend.md) 和 [ADR 0002](docs/adr/0002-edit-in-frontend-save-explicitly.md)，代码中用到的术语见 [`GLOSSARY.md`](GLOSSARY.md)。
 
 ## 支持的平台
 

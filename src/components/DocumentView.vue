@@ -20,9 +20,24 @@ const emit = defineEmits<{
 const languages = ref(0);
 onUnmounted(onLanguageLoaded(() => languages.value++));
 
+/** How long the preview waits after a keystroke: a render per key would rebuild every Diagram. */
+const PREVIEW_DELAY_MS = 150;
+
+/** The source rendered: the draft while there is one, else the file's content. */
+const source = ref(props.document.draft ?? props.document.content);
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(
+  [() => props.document.draft, () => props.document.content],
+  ([draft, content]) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => (source.value = draft ?? content), PREVIEW_DELAY_MS);
+  },
+);
+onBeforeUnmount(() => clearTimeout(timer));
+
 const rendered = computed(() => {
   void languages.value;
-  return renderDocument(props.document.content, props.document.path, { imageUrls: imageUrlForm });
+  return renderDocument(source.value, props.document.path, { imageUrls: imageUrlForm });
 });
 
 const body = ref<HTMLElement>();

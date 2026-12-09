@@ -10,7 +10,8 @@ A MyGo `1.0.0-beta.9` desktop app: Go service at the root (`main.go`, `docs.go`)
 
 Layout and test seams (tests sit next to the module, named `<module>.test.ts` / `<file>_test.go`). The two import boundaries below are enforced by `scripts/check-boundaries.ts`:
 
-- `src/workspace/`: the Workspace and the Session (pure TS; the Go service is injected as `Backend` / `SessionBackend`). `useWorkspace.ts` is the only Vue glue; `main.ts` wires the native event sources (`connectFileEvents`, `connectOpenSources`)
+- `src/workspace/`: the Workspace and the Session (pure TS; the Go service is injected as `Backend` / `SessionBackend`). `useWorkspace.ts` is the only Vue glue; `main.ts` wires the native event sources (`connectFileEvents`, `connectMenuEvents`, `connectOpenSources`). Drafts live here: the Go service only writes them on `save`
+- `src/edit/`: the editor's pure logic (toolbar commands as functions of text + selection, line endings). Runs under jsdom
 - `src/render/`: the render pipeline (Markdown + Document path → HTML + Outline). Runs under jsdom
 - `src/view/`: DOM helpers for the content pane that are not components (`keepScroll`: holding a scroll position or a heading across re-renders). Runs under jsdom
 - `docs.go`: the Go service bound with `mygo.Bind`. Native-only parts (dialogs, shell, the window) sit behind interfaces so `go test` injects fakes

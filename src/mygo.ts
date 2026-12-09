@@ -30,16 +30,37 @@ export interface PathStat {
 }
 
 /**
+ * QuitEvent is passed to Application.OnBeforeQuit and OnWillQuit listeners.
+ * Preventing it cancels the quit, unless SessionEnding is set.
+ */
+export interface QuitEvent {
+  /**
+   * SessionEnding is true when the OS ends the session (logout, restart,
+   * shutdown) on Windows and macOS: the quit cannot be canceled, and the
+   * process may end once the quit listeners return, so they must do
+   * their work synchronously (see Application.OnBeforeQuit).
+   */
+  SessionEnding: boolean;
+}
+
+/**
  * Session is what the page restores on the next launch: the Document List
- * in order with each Document's scroll position, the Active Document, and
- * the Document List's width. Window size is restored by the window's
- * StateKey. A zero width means the page's default. The Outline is not kept:
- * it starts collapsed on every launch.
+ * in order with each Document's scroll position, the Active Document, the
+ * Document List's width, and the mode with the editor pane's width. Window
+ * size is restored by the window's StateKey. A zero width means the page's
+ * default. The Outline is not kept: it starts collapsed on every launch.
  */
 export interface Session {
   documents: SessionDoc[];
   active: string;
   sidebarWidth: number;
+  /** Mode is the window's last mode: "read" or "edit"; empty means "read". */
+  mode: string;
+  /**
+   * EditorWidth is the width of the editor pane in edit mode, in pixels;
+   * 0 means the page's default.
+   */
+  editorWidth: number;
 }
 
 /** SessionDoc is an open Document in a Session. */
@@ -57,6 +78,18 @@ export interface SessionDoc {
  */
 export const Docs = {
   /**
+   * HoldForUnsavedEdits reports whether the page must deal with unsaved edits
+   * before a quit or a window close proceeds; it then asks the page to.
+   */
+  holdForUnsavedEdits: bind<[], boolean>("Docs.HoldForUnsavedEdits", () => []),
+  /**
+   * HoldQuit reports whether the quit must wait for the page, preventing it
+   * when so: the page holds unsaved edits and is asked (ConfirmQuit) to save
+   * them, discard them or cancel. It never holds when the OS ends the session,
+   * because that quit cannot be canceled.
+   */
+  holdQuit: bind<[QuitEvent | null], boolean>("Docs.HoldQuit", (e: QuitEvent | null) => [e]),
+  /**
    * LoadSession returns the saved Session. With no saved Session, or one that
    * cannot be read, it returns an empty Session, so the app starts empty.
    */
@@ -72,6 +105,11 @@ export const Docs = {
    * or an empty list if the user canceled.
    */
   pickFiles: bind<[], string[]>("Docs.PickFiles", () => []),
+  /**
+   * QuitApp quits the app. The page calls it once it saved or discarded the
+   * unsaved edits it was asked about (ConfirmQuit).
+   */
+  quitApp: bind<[], void>("Docs.QuitApp", () => []),
   /** ReadDoc returns the content of the Markdown file at path. */
   readDoc: bind<[string], Doc>("Docs.ReadDoc", (path: string) => [path]),
   /**
@@ -101,6 +139,12 @@ export const Docs = {
    * emits DocFile when one of them changes, goes missing or comes back.
    */
   watchDocs: bind<[string[]], void>("Docs.WatchDocs", (paths: string[]) => [paths]),
+  /**
+   * WriteDoc replaces the content of the Markdown file at path. Only Markdown
+   * files are written: the page saves a Document it opened, never a path of
+   * its own choosing.
+   */
+  writeDoc: bind<[string, string], void>("Docs.WriteDoc", (path: string, content: string) => [path, content]),
 } as const;
 
 // ---- Events ----
@@ -113,12 +157,22 @@ export const events = {
    */
   openRequested: event<{}>("open-requested"),
   /**
+   * ConfirmQuit asks the page to deal with its unsaved edits before the app
+   * quits or its window closes: save them, discard them, or cancel.
+   */
+  confirmQuit: event<{}>("confirm-quit"),
+  /**
    * OpenDialogRequested asks the page to show the open dialog (File > Open…).
    * The page opens it through PickFiles, like its empty-state Open button, so
    * the dialog is a sheet on the window and the chosen files go through the
    * Workspace.
    */
   openDialogRequested: event<{}>("open-dialog-requested"),
+  /**
+   * SaveRequested asks the page to save the Active Document's unsaved edits
+   * (File > Save). The draft lives in the page, so the menu only asks.
+   */
+  saveRequested: event<{}>("save-requested"),
   /**
    * DocFile tells the page that an open Document's file changed, went missing
    * or came back.

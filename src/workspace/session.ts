@@ -1,22 +1,42 @@
 import type { DocumentSession, Workspace } from "./workspace";
 
 /**
- * The pane width saved in the Session. The window size is restored by Go;
- * the Outline is not saved, it starts collapsed on every launch.
+ * The pane widths and the mode saved in the Session. The window size is
+ * restored by Go; the Outline is not saved, it starts collapsed on every
+ * launch.
  */
 export interface Layout {
   sidebarWidth: number;
+  /** The window's mode: reading, or editing beside a live preview. */
+  mode: Mode;
+  /** The editor pane's width in edit mode, in pixels. */
+  editorWidth: number;
 }
+
+/** Reading a Document, or editing it beside a live preview. */
+export type Mode = "read" | "edit";
 
 /** The Session as the Go service stores it (see session.go). */
 export type Session = DocumentSession & Layout;
 
-export const defaultLayout: Layout = { sidebarWidth: 220 };
+/**
+ * A Session as it comes back from the Go service, which keeps the mode as a
+ * plain string and leaves out the widths it does not have.
+ */
+export interface StoredSession extends DocumentSession {
+  sidebarWidth?: number;
+  editorWidth?: number;
+  mode?: string;
+}
 
-/** The layout saved in `session`, with defaults for widths it does not have (0). */
-export function layoutOf(session: Partial<Layout>): Layout {
+export const defaultLayout: Layout = { sidebarWidth: 220, mode: "read", editorWidth: 480 };
+
+/** The layout saved in `session`, with defaults for the widths and the mode it does not have. */
+export function layoutOf(session: StoredSession | Partial<Layout>): Layout {
   return {
     sidebarWidth: session.sidebarWidth || defaultLayout.sidebarWidth,
+    mode: session.mode === "edit" ? "edit" : "read",
+    editorWidth: session.editorWidth || defaultLayout.editorWidth,
   };
 }
 
@@ -62,7 +82,7 @@ export function sessionSaver(
 /** What the Session needs from the Go service. */
 export interface SessionBackend {
   /** The saved Session; an empty one if none was saved. */
-  loadSession(): Promise<Session>;
+  loadSession(): Promise<StoredSession>;
   saveSession(session: Session): Promise<void>;
 }
 
