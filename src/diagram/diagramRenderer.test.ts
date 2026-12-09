@@ -82,6 +82,9 @@ describe("Diagram renderer", () => {
 
     expect(diagrams.at(0)!.querySelector(".diagram-error")?.textContent).toContain("Parse error on line 1");
     expect(diagrams.at(0)!.querySelector(".diagram-source")?.textContent).toBe("broken syntax\n");
+    // The failed Diagram shows its source, so find searches it; the drawn one stays out.
+    expect(diagrams.at(0)!.querySelector(".diagram-source")?.hasAttribute("data-no-find")).toBe(false);
+    expect(diagrams.at(1)!.querySelector(".diagram-source")?.hasAttribute("data-no-find")).toBe(true);
     expect(diagrams.at(0)!.querySelector("svg")).toBeNull();
     expect(diagrams.at(1)!.querySelector("svg")).not.toBeNull();
   });

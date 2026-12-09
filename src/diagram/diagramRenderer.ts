@@ -135,7 +135,7 @@ function showSvg(diagram: HTMLElement, svg: string): HTMLElement {
   box.innerHTML = svg;
   diagram.classList.add("diagram-rendered");
   diagram.classList.remove("diagram-failed");
-  // The source is hidden once drawn; keep it out of find (ticket 10).
+  // The source is hidden again; keep it out of find (ticket 10).
   diagram.querySelector(".diagram-source")?.setAttribute("data-no-find", "");
   return box;
 }

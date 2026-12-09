@@ -79,11 +79,17 @@ describe("renderDocument", () => {
     expect(root.querySelector("pre > code")).toBeNull();
   });
 
+  it("keeps a Diagram's source out of find from the start, as it is hidden once drawn", () => {
+    const { root } = render("```mermaid\ngraph TD; A-->B\n```");
+
+    expect(root.querySelector(".diagram-source")?.hasAttribute("data-no-find")).toBe(true);
+  });
+
   it("keeps the Diagram placeholder's classes and escaped source through sanitizing", () => {
     const { html, root } = render("```mermaid\nA[<script>x</script> & y] --> B\n```");
 
     // The sanitized HTML still holds the placeholder markup, source escaped as text.
-    expect(html).toContain('<div class="diagram"><pre class="diagram-source">');
+    expect(html).toContain('<div class="diagram"><pre class="diagram-source" data-no-find="">');
     expect(html).toContain("A[&lt;script&gt;x&lt;/script&gt; &amp; y] --&gt; B");
     expect(root.querySelector("div.diagram > pre.diagram-source")?.textContent).toBe(
       "A[<script>x</script> & y] --> B\n",
