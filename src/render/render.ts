@@ -3,6 +3,7 @@ import { tasklist } from "@mdit/plugin-tasklist";
 import MarkdownIt from "markdown-it";
 import { diagramFence } from "./diagramFence";
 import { stripFrontMatter } from "./frontmatter";
+import { headingIds, type HeadingEnv } from "./headings";
 import { highlightCode } from "./highlight";
 import { sanitizeHtml } from "./sanitize";
 
@@ -30,6 +31,7 @@ const md = new MarkdownIt({
 })
   .use(tasklist)
   .use(footnote)
+  .use(headingIds)
   // Last: it wraps the fence rule (which calls `highlight`) and takes over `mermaid` fences.
   .use(diagramFence);
 
@@ -39,6 +41,8 @@ const md = new MarkdownIt({
  * relative image and link paths.
  */
 export function renderDocument(markdown: string, _docPath: string): RenderResult {
-  const html = md.render(stripFrontMatter(markdown));
-  return { html: sanitizeHtml(html), outline: [] };
+  const env: HeadingEnv = {};
+  const html = md.render(stripFrontMatter(markdown), env);
+  // Sanitize last; it keeps heading ids (see `sanitizeHtml`), so the Outline's ids still match.
+  return { html: sanitizeHtml(html), outline: env.outline ?? [] };
 }

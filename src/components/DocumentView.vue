@@ -2,10 +2,11 @@
 import { computed, onBeforeUnmount, onUnmounted, ref, watch } from "vue";
 import { diagramRenderer } from "../diagram/mermaid";
 import { onLanguageLoaded } from "../render/highlight";
-import { renderDocument } from "../render/render";
+import { renderDocument, type OutlineItem } from "../render/render";
 import type { Document } from "../workspace/workspace";
 
 const props = defineProps<{ document: Document }>();
+const emit = defineEmits<{ outline: [items: OutlineItem[]] }>();
 
 // Bumped when a lazily loaded code language arrives, so its blocks re-render highlighted.
 const languages = ref(0);
@@ -29,6 +30,8 @@ watch(
   { flush: "post", immediate: true },
 );
 onBeforeUnmount(() => detach?.());
+
+watch(rendered, (r) => emit("outline", r.outline), { immediate: true, flush: "post" });
 </script>
 
 <template>
