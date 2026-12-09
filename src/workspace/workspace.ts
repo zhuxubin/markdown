@@ -10,6 +10,16 @@ export interface Backend {
   /** Shows the open dialog. Resolves to the chosen paths, empty if canceled. */
   pickFiles(): Promise<string[]>;
   readDoc(path: string): Promise<{ path: string; content: string }>;
+  /** Says, for each path in order, whether it exists and whether it is a folder. */
+  statPaths(paths: string[]): Promise<{ path: string; exists: boolean; isDir: boolean }[]>;
+  /** Returns and clears the paths queued from Finder, the Dock or the command line. */
+  takePendingOpens(): Promise<string[]>;
+}
+
+/** What happened to a drop that the user should be told about. */
+export interface DropResult {
+  /** How many dropped paths were folders, which are not supported. */
+  folders: number;
 }
 
 /** An open Document, identified by its absolute path. */
@@ -30,6 +40,27 @@ export interface Workspace {
   readonly state: WorkspaceState;
   /** Opens the Documents at `paths`; the last one becomes the Active Document. */
   open(paths: string[]): Promise<void>;
+  /** Makes the open Document at `path` the Active Document. */
+  activate(path: string): void;
+  /**
+   * Removes the Document at `path` from the Document List. If it was the
+   * Active Document, the one after it (or else before it) becomes active.
+   */
+  close(path: string): void;
+  /**
+   * The name to show for the open Document at `path`: its file name, plus
+   * as many parent folders as it takes to tell it apart from other open
+   * Documents with the same file name (`README.md — a`).
+   */
+  displayName(path: string): string;
+  /**
+   * Opens the dropped paths that are Markdown files (`.md`, `.markdown`).
+   * Other files are ignored; folders are counted so the caller can say they
+   * are not supported.
+   */
+  openDropped(paths: string[]): Promise<DropResult>;
+  /** Opens the paths queued from Finder, the Dock or the command line. */
+  openPending(): Promise<void>;
   /** Asks the user for files with the open dialog, then opens them. */
   openFromDialog(): Promise<void>;
   /** Calls `listener` with the new state after every change. Returns an unsubscribe function. */
@@ -47,15 +78,19 @@ export function createWorkspace(backend: Backend): Workspace {
 
   async function open(paths: string[]) {
     if (paths.length === 0) return;
-    const opened = await Promise.all(
-      paths.map(async (path) => {
-        const doc = await backend.readDoc(path);
-        return { path: doc.path, name: fileName(doc.path), content: doc.content };
-      }),
-    );
+    const isOpen = (path: string) => state.documents.some((doc) => doc.path === path);
+    const toRead = [...new Set(paths)].filter((path) => !isOpen(path));
+    const read = await Promise.all(toRead.map((path) => backend.readDoc(path)));
+    const documents = [...state.documents];
+    for (const doc of read) {
+      if (!documents.some((d) => d.path === doc.path)) {
+        documents.push({ path: doc.path, name: fileName(doc.path), content: doc.content });
+      }
+    }
+    const last = paths[paths.length - 1];
     setState({
-      documents: [...state.documents, ...opened],
-      activeDocument: opened[opened.length - 1] ?? state.activeDocument,
+      documents,
+      activeDocument: documents.find((doc) => doc.path === last) ?? state.activeDocument,
     });
   }
 
@@ -64,6 +99,31 @@ export function createWorkspace(backend: Backend): Workspace {
       return state;
     },
     open,
+    activate(path) {
+      const doc = state.documents.find((d) => d.path === path);
+      if (doc && doc !== state.activeDocument) setState({ ...state, activeDocument: doc });
+    },
+    close(path) {
+      const index = state.documents.findIndex((d) => d.path === path);
+      if (index < 0) return;
+      const documents = state.documents.filter((_, i) => i !== index);
+      const activeDocument =
+        state.activeDocument?.path === path
+          ? (documents[index] ?? documents[index - 1] ?? null)
+          : state.activeDocument;
+      setState({ documents, activeDocument });
+    },
+    displayName(path) {
+      return displayName(path, state.documents.map((d) => d.path));
+    },
+    async openDropped(paths) {
+      const stats = await backend.statPaths(paths);
+      await open(stats.filter((s) => s.exists && !s.isDir && isMarkdown(s.path)).map((s) => s.path));
+      return { folders: stats.filter((s) => s.isDir).length };
+    },
+    async openPending() {
+      await open(await backend.takePendingOpens());
+    },
     async openFromDialog() {
       await open(await backend.pickFiles());
     },
@@ -74,6 +134,27 @@ export function createWorkspace(backend: Backend): Workspace {
   };
 }
 
+function isMarkdown(path: string): boolean {
+  return /\.(md|markdown)$/i.test(path);
+}
+
 function fileName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
+}
+
+function displayName(path: string, openPaths: string[]): string {
+  const name = fileName(path);
+  const folders = (p: string) => p.split("/").slice(0, -1).filter(Boolean);
+  const own = folders(path);
+  const others = openPaths
+    .filter((p) => p !== path && fileName(p) === name)
+    .map(folders);
+  if (others.length === 0) return name;
+  // Climb from the parent folder until no other same-named Document shares the suffix.
+  const suffix = (dirs: string[], depth: number) => dirs.slice(-depth).join("/");
+  for (let depth = 1; depth <= own.length; depth++) {
+    const mine = suffix(own, depth);
+    if (others.every((dirs) => suffix(dirs, depth) !== mine)) return `${name} — ${mine}`;
+  }
+  return own.length > 0 ? `${name} — ${own.join("/")}` : name;
 }

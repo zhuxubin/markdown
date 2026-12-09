@@ -52,6 +52,54 @@ func TestPickFilesReturnsAnEmptyListWhenCanceled(t *testing.T) {
 	}
 }
 
+func TestQueuedOpensAreTakenOnceAndAnnounced(t *testing.T) {
+	docs := NewDocs(fakeDialog{})
+	announced := 0
+	docs.announce = func() { announced++ }
+
+	docs.queueOpen("/a.md")
+	docs.queueOpen("/b.md")
+
+	if got := docs.TakePendingOpens(); len(got) != 2 || got[0] != "/a.md" || got[1] != "/b.md" {
+		t.Fatalf("first take: %v", got)
+	}
+	if got := docs.TakePendingOpens(); got == nil || len(got) != 0 {
+		t.Fatalf("second take: %#v", got)
+	}
+	if announced != 2 {
+		t.Fatalf("announced %d times", announced)
+	}
+}
+
+func TestStatPathsTellsFilesFromFoldersAndMissingPaths(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.md")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(dir, "folder.md")
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gone := filepath.Join(dir, "gone.md")
+
+	got := NewDocs(fakeDialog{}).StatPaths([]string{file, folder, gone})
+
+	want := []PathStat{
+		{Path: file, Exists: true},
+		{Path: folder, Exists: true, IsDir: true},
+		{Path: gone},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got[%d] = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
 // fakeDialog stands in for the native open dialog, which needs a running app.
 type fakeDialog struct{ paths []string }
 
