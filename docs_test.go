@@ -104,3 +104,27 @@ func TestStatPathsTellsFilesFromFoldersAndMissingPaths(t *testing.T) {
 type fakeDialog struct{ paths []string }
 
 func (f fakeDialog) OpenMarkdown(context.Context) ([]string, error) { return f.paths, nil }
+
+// fakeWindow records the titles it was given, instead of a native window.
+type fakeWindow struct{ titles []string }
+
+func (f *fakeWindow) SetTitle(title string) { f.titles = append(f.titles, title) }
+
+func TestSetWindowTitleSetsTheNativeTitle(t *testing.T) {
+	docs := NewDocs(fakeDialog{})
+	w := &fakeWindow{}
+	docs.window = func() TitledWindow { return w }
+
+	docs.SetWindowTitle("plan.md")
+
+	if len(w.titles) != 1 || w.titles[0] != "plan.md" {
+		t.Fatalf("titles %v", w.titles)
+	}
+}
+
+func TestSetWindowTitleDoesNothingBeforeTheWindowExists(t *testing.T) {
+	docs := NewDocs(fakeDialog{})
+	docs.window = func() TitledWindow { return nil }
+
+	docs.SetWindowTitle("plan.md") // must not panic
+}

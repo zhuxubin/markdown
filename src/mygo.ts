@@ -81,6 +81,12 @@ export const Docs = {
    */
   saveSession: bind<[Session], void>("Docs.SaveSession", (s: Session) => [s]),
   /**
+   * SetWindowTitle sets the native window's title. The page calls it whenever
+   * the Active Document changes: the file name, or the app name when no
+   * Document is open. MyGo does not copy document.title to the window.
+   */
+  setWindowTitle: bind<[string], void>("Docs.SetWindowTitle", (title: string) => [title]),
+  /**
    * StatPaths reports on each path, in order. Dropped paths are not tagged, and
    * a folder can be named x.md, so the frontend asks here.
    */

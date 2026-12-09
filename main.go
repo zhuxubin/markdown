@@ -17,10 +17,16 @@ func main() {
 
 	docs := NewDocs(nativeDialog{})
 	var window atomic.Pointer[mygo.Window]
+	docs.window = func() TitledWindow {
+		if w := window.Load(); w != nil && !w.IsDestroyed() {
+			return w
+		}
+		return nil // not a typed nil, so SetWindowTitle sees no window
+	}
 
 	// Finder, Dock drops and command-line args all arrive here, possibly
 	// before the window exists; the page takes them with TakePendingOpens.
-	mygo.App.SetOpenFileExtensions("md", "markdown")
+	mygo.App.SetOpenFileExtensions(markdownExtensions...)
 	mygo.App.OnOpenFile(docs.queueOpen)
 	mygo.App.OnSecondInstance(func([]string, string) {
 		if w := window.Load(); w != nil {

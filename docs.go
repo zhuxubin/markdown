@@ -24,6 +24,9 @@ type Docs struct {
 	emitFile func(DocFileEvent)
 	watch    watcher
 
+	// window returns the app's window, or nil before it exists; main.go sets it.
+	window func() TitledWindow
+
 	// sessionFile is where the Session is kept; tests point it at a temp dir.
 	sessionFile func() (string, error)
 	sessionMu   sync.Mutex
@@ -40,6 +43,10 @@ var OpenRequested = mygo.NewEvent[struct{}]("open-requested")
 type Dialog interface {
 	OpenMarkdown(ctx context.Context) ([]string, error)
 }
+
+// markdownExtensions are the file extensions opened as Documents, without
+// the dot: the open dialog's filter and the files Finder hands to the app.
+var markdownExtensions = []string{"md", "markdown"}
 
 // Doc is a Document's path and its Markdown source.
 type Doc struct {
@@ -132,6 +139,6 @@ func (nativeDialog) OpenMarkdown(ctx context.Context) ([]string, error) {
 	return mygo.Dialog.Open(mygo.OpenDialogOptions{
 		Parent:   mygo.CallerWindow(ctx),
 		Multiple: true,
-		Filters:  []mygo.FileFilter{{Name: "Markdown", Extensions: []string{"md", "markdown"}}},
+		Filters:  []mygo.FileFilter{{Name: "Markdown", Extensions: markdownExtensions}},
 	})
 }
