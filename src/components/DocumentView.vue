@@ -6,7 +6,11 @@ import { renderDocument, type OutlineItem } from "../render/render";
 import type { Document } from "../workspace/workspace";
 
 const props = defineProps<{ document: Document }>();
-const emit = defineEmits<{ outline: [items: OutlineItem[]] }>();
+const emit = defineEmits<{
+  outline: [items: OutlineItem[]];
+  /** The rendered HTML is in the DOM, so its heading anchors can be scrolled to. */
+  rendered: [];
+}>();
 
 // Bumped when a lazily loaded code language arrives, so its blocks re-render highlighted.
 const languages = ref(0);
@@ -26,6 +30,7 @@ watch(
   ([el]) => {
     detach?.();
     detach = el ? diagramRenderer.attach(el) : undefined;
+    if (el) emit("rendered");
   },
   { flush: "post", immediate: true },
 );

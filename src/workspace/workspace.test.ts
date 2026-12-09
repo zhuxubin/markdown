@@ -206,5 +206,46 @@ describe("Workspace", () => {
     expect(paths(workspace)).toEqual(["/a.md", "/b.md"]);
     expect(workspace.state.activeDocument?.path).toBe("/b.md");
   });
+
+  describe("following a link to another Document", () => {
+    it("opens the linked Document and makes it the Active Document", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/n/a.md": "a", "/n/b.md": "b" }));
+      await workspace.open(["/n/a.md"]);
+
+      const opened = await workspace.openLinked("/n/b.md");
+
+      expect(opened).toBe(true);
+      expect(paths(workspace)).toEqual(["/n/a.md", "/n/b.md"]);
+      expect(workspace.state.activeDocument?.content).toBe("b");
+    });
+
+    it("switches to the linked Document when it is already open", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/n/a.md": "a", "/n/b.md": "b" }));
+      await workspace.open(["/n/b.md", "/n/a.md"]);
+
+      expect(await workspace.openLinked("/n/b.md")).toBe(true);
+
+      expect(paths(workspace)).toEqual(["/n/b.md", "/n/a.md"]);
+      expect(workspace.state.activeDocument?.path).toBe("/n/b.md");
+    });
+
+    it("leaves the Document List alone when the linked file does not exist", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/n/a.md": "a" }));
+      await workspace.open(["/n/a.md"]);
+
+      expect(await workspace.openLinked("/n/gone.md")).toBe(false);
+
+      expect(paths(workspace)).toEqual(["/n/a.md"]);
+      expect(workspace.state.activeDocument?.path).toBe("/n/a.md");
+    });
+
+    it("does not open a folder named like a Markdown file", async () => {
+      const workspace = createWorkspace(fakeBackend({}, [], { folders: ["/n/dir.md"] }));
+
+      expect(await workspace.openLinked("/n/dir.md")).toBe(false);
+
+      expect(paths(workspace)).toEqual([]);
+    });
+  });
 });
 

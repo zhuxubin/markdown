@@ -59,6 +59,12 @@ export interface Workspace {
    * are not supported.
    */
   openDropped(paths: string[]): Promise<DropResult>;
+  /**
+   * Follows a link to the local Markdown file at `path`: opens it (or, if
+   * it is open, switches to it) as the Active Document. Resolves to false,
+   * and changes nothing, when there is no such file.
+   */
+  openLinked(path: string): Promise<boolean>;
   /** Opens the paths queued from Finder, the Dock or the command line. */
   openPending(): Promise<void>;
   /** Asks the user for files with the open dialog, then opens them. */
@@ -120,6 +126,18 @@ export function createWorkspace(backend: Backend): Workspace {
       const stats = await backend.statPaths(paths);
       await open(stats.filter((s) => s.exists && !s.isDir && isMarkdown(s.path)).map((s) => s.path));
       return { folders: stats.filter((s) => s.isDir).length };
+    },
+    async openLinked(path) {
+      if (!state.documents.some((d) => d.path === path)) {
+        const [stat] = await backend.statPaths([path]);
+        if (!stat?.exists || stat.isDir) return false;
+      }
+      try {
+        await open([path]);
+      } catch {
+        return false; // removed between the check and the read
+      }
+      return state.activeDocument?.path === path;
     },
     async openPending() {
       await open(await backend.takePendingOpens());
