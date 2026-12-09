@@ -1,5 +1,11 @@
+/*
+ * Theme colours. Every colour in the UI comes from these variables, so both
+ * themes are defined here and nowhere else. The theme follows the system
+ * (prefers-color-scheme); <html data-theme="light|dark"> (set by
+ * src/theme/theme.ts) overrides it. Keep the two dark blocks identical.
+ */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   --bg: #ffffff;
   --fg: #1f2328;
@@ -7,17 +13,43 @@
   --border: #d1d9e0;
   --panel: #f6f8fa;
   --accent: #0969da;
+  --on-accent: #ffffff;
+  --danger: #d1242f;
+  --find-match: #fff3a3;
+  --find-current: #ff9632;
+  --find-current-fg: #000000;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg: #1e1e1e;
     --fg: #e6edf3;
     --muted: #9198a1;
     --border: #3d444d;
     --panel: #252526;
     --accent: #4493f8;
+    --on-accent: #ffffff;
+    --danger: #ff7b72;
+    --find-match: #6b5d1a;
+    --find-current: #d1781f;
+    --find-current-fg: #000000;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1e1e1e;
+  --fg: #e6edf3;
+  --muted: #9198a1;
+  --border: #3d444d;
+  --panel: #252526;
+  --accent: #4493f8;
+  --on-accent: #ffffff;
+  --danger: #ff7b72;
+  --find-match: #6b5d1a;
+  --find-current: #d1781f;
+  --find-current-fg: #000000;
 }
 
 html,
@@ -110,7 +142,7 @@ body {
 
 .document-list li.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .document-list .name {
@@ -345,6 +377,7 @@ body {
 .outline-row--current a {
   color: var(--accent);
   font-weight: 600;
+}
 
 /* Find bar (Cmd+F), pinned to the top of the content pane. */
 .find-bar {
@@ -372,18 +405,12 @@ body {
 }
 
 mark.find-match {
-  background: #fff3a3;
+  background: var(--find-match);
   color: inherit;
   border-radius: 2px;
 }
 
 mark.find-match.find-current {
-  background: #ff9632;
-  color: #000;
-}
-
-@media (prefers-color-scheme: dark) {
-  mark.find-match {
-    background: #6b5d1a;
-  }
+  background: var(--find-current);
+  color: var(--find-current-fg);
 }

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Source of resources/icon.png: rsvg-convert -w 1024 -h 1024 resources/icon.svg -o resources/icon.png -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b4252"/>
+      <stop offset="1" stop-color="#1f2430"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <!-- "M" -->
+  <path fill="#ffffff" d="M220 690 V334 h90 l90 120 l90 -120 h90 V690 h-96 V480 l-84 108 l-84 -108 V690 Z"/>
+  <!-- down arrow -->
+  <path fill="#ffffff" d="M690 334 h96 V530 h86 L738 690 L604 530 h86 Z"/>
+</svg>
