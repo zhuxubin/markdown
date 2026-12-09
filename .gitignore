@@ -3,3 +3,5 @@ dist/
 build/
 .DS_Store
 *.log
+/.mygo/
+mygo_windows_*.syso
