@@ -35,7 +35,8 @@ body {
 /* Three panes: Document List | content | Outline. */
 .shell {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) auto;
+  /* The Outline pane sets its own width (it resizes and hides itself). */
+  grid-template-columns: var(--sidebar-width, 220px) minmax(0, 1fr) auto;
   height: 100%;
 }
 
@@ -47,7 +48,104 @@ body {
 }
 
 .sidebar {
+  position: relative;
   border-right: 1px solid var(--border);
+  /* The Document List scrolls, so the resize handle stays put. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+/* A drag handle on a pane's edge (PaneResizer.vue). */
+.pane-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+.pane-resizer.right {
+  right: 0;
+}
+
+.pane-resizer.left {
+  left: 0;
+}
+
+.pane-resizer:hover {
+  background: var(--accent);
+  opacity: 0.4;
+}
+
+/* Document List (DocumentList.vue). */
+.document-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+
+.document-list ul {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.document-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 8px;
+  border-radius: 6px;
+  cursor: default;
+  user-select: none;
+}
+
+.document-list li:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.document-list li.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.document-list .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-list .close {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.1em;
+  line-height: 1;
+  padding: 0 4px;
+  border-radius: 4px;
+  opacity: 0;
+}
+
+.document-list li:hover .close,
+.document-list li.active .close {
+  opacity: 0.7;
+}
+
+.document-list .close:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.document-list .notice {
+  margin: 8px 0 0;
+  font-size: 0.9em;
+  color: var(--muted);
 }
 
 .outline {
@@ -173,14 +271,6 @@ body {
   width: 28px;
   align-items: center;
   padding-top: 8px;
-}
-
-.outline-resize {
-  position: absolute;
-  inset: 0 auto 0 -3px;
-  width: 6px;
-  cursor: col-resize;
-  z-index: 1;
 }
 
 .outline-header {

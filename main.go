@@ -2,15 +2,35 @@ package main
 
 import (
 	"log"
+	"sync/atomic"
 
 	"github.com/egoist/mygo"
 )
 
 func main() {
-	mygo.Bind(NewDocs(nativeDialog{}))
+	// A second launch hands its files to the first instance (through
+	// OnOpenFile there) and exits.
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
+
+	docs := NewDocs(nativeDialog{})
+	var window atomic.Pointer[mygo.Window]
+
+	// Finder, Dock drops and command-line args all arrive here, possibly
+	// before the window exists; the page takes them with TakePendingOpens.
+	mygo.App.SetOpenFileExtensions("md", "markdown")
+	mygo.App.OnOpenFile(docs.queueOpen)
+	mygo.App.OnSecondInstance(func([]string, string) {
+		if w := window.Load(); w != nil {
+			w.Restore()
+			w.Focus()
+		}
+	})
+	mygo.Bind(docs)
 
 	mygo.App.WhenReady(func() {
-		mygo.NewWindow(mygo.WindowOptions{
+		window.Store(mygo.NewWindow(mygo.WindowOptions{
 			Title:           "Markdown Viewer",
 			URL:             "/",
 			Width:           1200,
@@ -19,7 +39,7 @@ func main() {
 			MinHeight:       400,
 			StateKey:        "main",
 			BackgroundColor: "light-dark(#ffffff, #1e1e1e)", // --bg in src/style.css
-		})
+		}))
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

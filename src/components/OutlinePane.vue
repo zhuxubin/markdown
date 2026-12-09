@@ -9,6 +9,7 @@ import {
   type OutlineNode,
 } from "../outline/outline";
 import type { OutlineItem } from "../render/render";
+import PaneResizer from "./PaneResizer.vue";
 
 const props = defineProps<{
   items: readonly OutlineItem[];
@@ -109,23 +110,6 @@ watch(shownCurrentId, async (id) => {
   if (!id || !list.value) return;
   list.value.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
 });
-
-// Drag the left edge to resize the pane.
-function startResize(down: PointerEvent) {
-  const handle = down.currentTarget as HTMLElement;
-  handle.setPointerCapture(down.pointerId);
-  const startX = down.clientX;
-  const startWidth = width.value;
-  const move = (e: PointerEvent) => {
-    width.value = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, startWidth + startX - e.clientX));
-  };
-  const up = () => {
-    handle.removeEventListener("pointermove", move);
-    handle.removeEventListener("pointerup", up);
-  };
-  handle.addEventListener("pointermove", move);
-  handle.addEventListener("pointerup", up);
-}
 </script>
 
 <template>
@@ -133,7 +117,7 @@ function startResize(down: PointerEvent) {
     <button type="button" class="outline-toggle" title="Show Outline" @click="collapsedPane = false">‹</button>
   </aside>
   <aside v-else-if="items.length" class="outline" :style="{ width: `${width}px` }">
-    <div class="outline-resize" title="Drag to resize" @pointerdown="startResize"></div>
+    <PaneResizer v-model="width" side="left" :min="MIN_WIDTH" :max="MAX_WIDTH" title="Drag to resize" />
     <header class="outline-header">
       <span>Outline</span>
       <button type="button" class="outline-toggle" title="Hide Outline" @click="collapsedPane = true">›</button>

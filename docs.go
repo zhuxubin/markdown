@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"sync"
 
 	"github.com/egoist/mygo"
 )
@@ -11,7 +12,16 @@ import (
 // capabilities; Markdown is rendered in the frontend (ADR 0001).
 type Docs struct {
 	dialog Dialog
+	// announce tells the frontend that paths are waiting in TakePendingOpens.
+	announce func()
+
+	mu      sync.Mutex
+	pending []string
 }
+
+// OpenRequested tells the page that files arrived from Finder, the Dock or
+// the command line; it then calls TakePendingOpens.
+var OpenRequested = mygo.NewEvent[struct{}]("open-requested")
 
 // Dialog asks the user to pick Markdown files. It is an interface so tests
 // can replace the native dialog, which needs a running app.
@@ -27,7 +37,50 @@ type Doc struct {
 
 // NewDocs returns the service using the given dialog.
 func NewDocs(dialog Dialog) *Docs {
-	return &Docs{dialog: dialog}
+	return &Docs{dialog: dialog, announce: func() { _ = OpenRequested.Broadcast(struct{}{}) }}
+}
+
+// queueOpen records a path to open (from OnOpenFile). Paths can arrive
+// before the page exists, so they wait until the page takes them.
+func (d *Docs) queueOpen(path string) {
+	d.mu.Lock()
+	d.pending = append(d.pending, path)
+	d.mu.Unlock()
+	d.announce()
+}
+
+// TakePendingOpens returns the paths queued from Finder, the Dock or the
+// command line since the last call, and clears the queue.
+func (d *Docs) TakePendingOpens() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	paths := d.pending
+	d.pending = nil
+	if paths == nil {
+		paths = []string{}
+	}
+	return paths
+}
+
+// PathStat says whether a path exists and whether it is a folder.
+type PathStat struct {
+	Path   string `json:"path"`
+	Exists bool   `json:"exists"`
+	IsDir  bool   `json:"isDir"`
+}
+
+// StatPaths reports on each path, in order. Dropped paths are not tagged, and
+// a folder can be named x.md, so the frontend asks here.
+func (d *Docs) StatPaths(paths []string) []PathStat {
+	stats := make([]PathStat, len(paths))
+	for i, p := range paths {
+		stats[i].Path = p
+		if fi, err := os.Stat(p); err == nil {
+			stats[i].Exists = true
+			stats[i].IsDir = fi.IsDir()
+		}
+	}
+	return stats
 }
 
 // PickFiles shows the open dialog and returns the chosen absolute paths,
@@ -57,7 +110,8 @@ type nativeDialog struct{}
 
 func (nativeDialog) OpenMarkdown(ctx context.Context) ([]string, error) {
 	return mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent:  mygo.CallerWindow(ctx),
-		Filters: []mygo.FileFilter{{Name: "Markdown", Extensions: []string{"md", "markdown"}}},
+		Parent:   mygo.CallerWindow(ctx),
+		Multiple: true,
+		Filters:  []mygo.FileFilter{{Name: "Markdown", Extensions: []string{"md", "markdown"}}},
 	})
 }
