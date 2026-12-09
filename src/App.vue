@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watchEffect } from "vue";
 import DocumentView from "./components/DocumentView.vue";
+import FindBar from "./components/FindBar.vue";
 import OutlinePane from "./components/OutlinePane.vue";
 import type { OutlineItem } from "./render/render";
 import { useWorkspace } from "./workspace/useWorkspace";
@@ -28,6 +29,7 @@ function open() {
       <button type="button" @click="open">Open…</button>
     </aside>
     <main ref="content" class="content">
+      <FindBar :root="content" :document="active" />
       <DocumentView v-if="active" :key="active.path" :document="active" @outline="outline = $event" />
       <div v-else class="empty">
         <p>No Document open.</p>
