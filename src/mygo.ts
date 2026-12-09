@@ -32,15 +32,14 @@ export interface PathStat {
 /**
  * Session is what the page restores on the next launch: the Document List
  * in order with each Document's scroll position, the Active Document, and
- * the pane widths. Window size is restored by the window's StateKey. Zero
- * widths mean the page's defaults.
+ * the Document List's width. Window size is restored by the window's
+ * StateKey. A zero width means the page's default. The Outline is not kept:
+ * it starts collapsed on every launch.
  */
 export interface Session {
   documents: SessionDoc[];
   active: string;
   sidebarWidth: number;
-  outlineWidth: number;
-  outlineHidden: boolean;
 }
 
 /** SessionDoc is an open Document in a Session. */
@@ -113,6 +112,13 @@ export const events = {
    * the command line; it then calls TakePendingOpens.
    */
   openRequested: event<{}>("open-requested"),
+  /**
+   * OpenDialogRequested asks the page to show the open dialog (File > Open…).
+   * The page opens it through PickFiles, like its empty-state Open button, so
+   * the dialog is a sheet on the window and the chosen files go through the
+   * Workspace.
+   */
+  openDialogRequested: event<{}>("open-dialog-requested"),
   /**
    * DocFile tells the page that an open Document's file changed, went missing
    * or came back.

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watchEffect } from "vue";
 import DocumentList from "./components/DocumentList.vue";
 import DocumentView from "./components/DocumentView.vue";
 import FindBar from "./components/FindBar.vue";
-import OutlinePane from "./components/OutlinePane.vue";
+import OutlinePanel from "./components/OutlinePanel.vue";
 import PaneResizer from "./components/PaneResizer.vue";
 import { findAnchor, scrollToAnchor } from "./outline/outline";
 import { linkTarget } from "./render/links";
@@ -85,33 +85,34 @@ function open() {
 <template>
   <div class="shell" :style="{ '--sidebar-width': `${layout.sidebarWidth}px` }">
     <aside class="sidebar">
-      <DocumentList @open="open" />
-      <PaneResizer v-model="layout.sidebarWidth" side="right" />
+      <DocumentList />
+      <PaneResizer v-model="layout.sidebarWidth" />
     </aside>
-    <main ref="content" class="content" @click="onContentClick">
+    <!-- The find bar sits above the scrolling Document, and the Outline
+         floats over its top-right corner, so it is never under the find bar. -->
+    <div class="content-area">
       <FindBar ref="findBar" :root="content" :document="active" />
-      <p v-if="state.notice" class="notice" role="status">{{ state.notice }}</p>
-      <div v-if="active?.missing" class="empty missing-notice">
-        <p>File not found</p>
-        <p class="path">{{ active.path }}</p>
+      <div class="content-stage">
+        <main ref="content" class="content" @click="onContentClick">
+          <p v-if="state.notice" class="notice" role="status">{{ state.notice }}</p>
+          <div v-if="active?.missing" class="empty missing-notice">
+            <p>File not found</p>
+            <p class="path">{{ active.path }}</p>
+          </div>
+          <DocumentView
+            v-else-if="active"
+            :key="active.path"
+            :document="active"
+            @outline="outline = $event"
+            @rendered="onRendered"
+          />
+          <div v-else class="empty">
+            <p>No Document open. Open a Markdown file (⌘O) or drop one here.</p>
+            <button type="button" @click="open">Open a Markdown file…</button>
+          </div>
+        </main>
+        <OutlinePanel :items="shownOutline" :container="content" />
       </div>
-      <DocumentView
-        v-else-if="active"
-        :key="active.path"
-        :document="active"
-        @outline="outline = $event"
-        @rendered="onRendered"
-      />
-      <div v-else class="empty">
-        <p>No Document open. Open a Markdown file or drop one here.</p>
-        <button type="button" @click="open">Open a Markdown file…</button>
-      </div>
-    </main>
-    <OutlinePane
-      v-model:width="layout.outlineWidth"
-      v-model:hidden="layout.outlineHidden"
-      :items="shownOutline"
-      :container="content"
-    />
+    </div>
   </div>
 </template>

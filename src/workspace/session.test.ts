@@ -7,8 +7,6 @@ function session(active: string): Session {
     documents: [{ path: active, scroll: 0 }],
     active,
     sidebarWidth: 220,
-    outlineWidth: 240,
-    outlineHidden: false,
   };
 }
 
@@ -85,7 +83,7 @@ describe("startSession", () => {
   function fakeSessionBackend(stored: Session | null) {
     const saved: Session[] = [];
     const backend: SessionBackend = {
-      loadSession: async () => stored ?? { documents: [], active: "", sidebarWidth: 0, outlineWidth: 0, outlineHidden: false },
+      loadSession: async () => stored ?? { documents: [], active: "", sidebarWidth: 0 },
       saveSession: async (s) => void saved.push(s),
     };
     return { backend, saved };
@@ -109,7 +107,7 @@ describe("startSession", () => {
     const handle = await startSession(workspace, backend);
 
     expect(workspace.state.activeDocument?.path).toBe("/a.md");
-    expect(handle.layout).toEqual({ sidebarWidth: 300, outlineWidth: 240, outlineHidden: false });
+    expect(handle.layout).toEqual({ sidebarWidth: 300 });
   });
 
   it("saves the Session, throttled, when the Workspace or the layout changes", async () => {
@@ -118,12 +116,12 @@ describe("startSession", () => {
     const handle = await startSession(workspace, backend);
 
     await workspace.open(["/b.md"]);
-    handle.layout.outlineHidden = true;
+    handle.layout.sidebarWidth = 260;
     handle.changed();
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(saved).toEqual([
-      { documents: [{ path: "/b.md", scroll: 0 }], active: "/b.md", sidebarWidth: 220, outlineWidth: 240, outlineHidden: true },
+      { documents: [{ path: "/b.md", scroll: 0 }], active: "/b.md", sidebarWidth: 260 },
     ]);
     expect(handle.snapshot()).toEqual(saved[0]);
   });
@@ -135,6 +133,6 @@ describe("startSession", () => {
     await workspace.open(["/a.md"]);
     handle.changed();
 
-    expect(handle.layout).toEqual({ sidebarWidth: 220, outlineWidth: 240, outlineHidden: false });
+    expect(handle.layout).toEqual({ sidebarWidth: 220 });
   });
 });

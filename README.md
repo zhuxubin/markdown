@@ -2,18 +2,18 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A read-only macOS desktop viewer for local Markdown files, built for technical documents with a lot of Mermaid diagrams. Open several files, switch between them in a list, and read them with a clean render, a heading Outline and diagrams that hold up in dark mode and at any size. It never edits your files.
+A read-only macOS desktop viewer for local Markdown files, built for technical documents with a lot of Mermaid diagrams. Open several files, switch between them in a list, and read them with a clean render, a floating heading Outline and diagrams that hold up in dark mode and at any size. It never edits your files.
 
 ## Features
 
 - **Document List**: the open files on the left, in the order you opened them. Click to switch, close any one, and tell same-named files apart by their parent folder. Hover for the full path; drag the edge to resize.
-- **Opening files**: from the Open dialog (several at once), by dragging files onto the window, or from Finder ("Open With" or a double-click on `.md` / `.markdown`). A running app takes the file into its window instead of starting a second copy.
+- **Opening files**: with File › Open… (⌘O) in the menu bar (several at once), by dragging files onto the window, or from Finder ("Open With" or a double-click on `.md` / `.markdown`). A running app takes the file into its window instead of starting a second copy.
 - **Rendering**: GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks, footnotes), syntax-highlighted code, hidden YAML front-matter, and inline HTML with scripts stripped.
 - **Diagrams**: every Mermaid diagram type. A broken diagram shows its error and source in place while the rest of the Document renders. Colors follow the light/dark theme; click a diagram to zoom and pan, and copy its source with one click. Diagrams render as they scroll into view, so long Documents open at once.
-- **Outline**: the H1–H4 headings beside the Document. Click to scroll smoothly, see the heading you are reading highlighted, and fold branches. Hidden when a Document has no headings.
+- **Outline**: the H1–H4 headings, collapsed into a button in the content's top-right corner; click it to open them as a floating panel over the Document. Click a heading to scroll smoothly (the panel stays open), see the heading you are reading highlighted, and fold branches. Click the Document to collapse it. Hidden when a Document has no headings.
 - **Links and images**: local images by relative or absolute path; `#anchor` links scroll within the Document; links to another `.md` open it in the app (and scroll to its anchor); `http(s)` links open in your browser.
 - **Live reload**: a file saved in another editor re-renders and keeps its scroll position. A deleted file stays in the list as missing and comes back when the file does.
-- **Session**: on relaunch, the Document List, the Active Document, each Document's scroll position, the window size and the pane widths come back.
+- **Session**: on relaunch, the Document List, the Active Document, each Document's scroll position, the window size and the Document List's width come back. The Outline starts collapsed.
 - **Theme and find**: follows the system light/dark mode live. Cmd+F finds in the Document, with a match count and Enter / Shift+Enter to step through matches.
 
 ## Tech Stack

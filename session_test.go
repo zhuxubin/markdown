@@ -22,10 +22,8 @@ func TestASavedSessionLoadsBackTheSame(t *testing.T) {
 			{Path: "/notes/b.md", Scroll: 120},
 			{Path: "/notes/a.md", Scroll: 0},
 		},
-		Active:        "/notes/a.md",
-		SidebarWidth:  300,
-		OutlineWidth:  200,
-		OutlineHidden: true,
+		Active:       "/notes/a.md",
+		SidebarWidth: 300,
 	}
 
 	if err := docsWithSessionAt(path).SaveSession(saved); err != nil {
@@ -35,6 +33,21 @@ func TestASavedSessionLoadsBackTheSame(t *testing.T) {
 
 	if !reflect.DeepEqual(got, saved) {
 		t.Fatalf("got %+v, want %+v", got, saved)
+	}
+}
+
+func TestASessionFromAnOlderVersionStillLoads(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.json")
+	old := `{"documents":[{"path":"/a.md","scroll":5}],"active":"/a.md","sidebarWidth":300,"outlineWidth":200,"outlineHidden":true}`
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := docsWithSessionAt(path).LoadSession()
+
+	want := Session{Documents: []SessionDoc{{Path: "/a.md", Scroll: 5}}, Active: "/a.md", SidebarWidth: 300}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
 
