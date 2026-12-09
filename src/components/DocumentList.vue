@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { useWorkspace } from "../workspace/useWorkspace";
 
-const emit = defineEmits<{ open: [] }>();
 const { workspace, state } = useWorkspace();
 </script>
 
 <template>
   <nav class="document-list">
-    <button type="button" class="open-button" @click="emit('open')">Open…</button>
     <ul>
       <li
         v-for="doc in state.documents"

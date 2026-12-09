@@ -11,14 +11,13 @@ import (
 
 // Session is what the page restores on the next launch: the Document List
 // in order with each Document's scroll position, the Active Document, and
-// the pane widths. Window size is restored by the window's StateKey. Zero
-// widths mean the page's defaults.
+// the Document List's width. Window size is restored by the window's
+// StateKey. A zero width means the page's default. The Outline is not kept:
+// it starts collapsed on every launch.
 type Session struct {
-	Documents     []SessionDoc `json:"documents"`
-	Active        string       `json:"active"`
-	SidebarWidth  int          `json:"sidebarWidth"`
-	OutlineWidth  int          `json:"outlineWidth"`
-	OutlineHidden bool         `json:"outlineHidden"`
+	Documents    []SessionDoc `json:"documents"`
+	Active       string       `json:"active"`
+	SidebarWidth int          `json:"sidebarWidth"`
 }
 
 // SessionDoc is an open Document in a Session.

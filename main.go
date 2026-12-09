@@ -52,6 +52,7 @@ func main() {
 		})
 	})
 	mygo.App.OnQuitCanceled(docs.quitCanceled)
+	mygo.App.SetMenu(appMenu(func() { _ = OpenDialogRequested.Broadcast(struct{}{}) }))
 
 	mygo.App.WhenReady(func() {
 		w := mygo.NewWindow(mygo.WindowOptions{

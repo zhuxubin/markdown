@@ -9,7 +9,6 @@ import {
   type OutlineNode,
 } from "../outline/outline";
 import type { OutlineItem } from "../render/render";
-import PaneResizer from "./PaneResizer.vue";
 
 const props = defineProps<{
   items: readonly OutlineItem[];
@@ -17,11 +16,11 @@ const props = defineProps<{
   container: HTMLElement | null;
 }>();
 
-const MIN_WIDTH = 160;
-const MAX_WIDTH = 480;
-/** The pane's width in px, and whether the user hid it; both kept in the Session. */
-const width = defineModel<number>("width", { required: true });
-const collapsedPane = defineModel<boolean>("hidden", { required: true });
+/**
+ * Whether the panel is expanded. It starts collapsed on every launch and
+ * stays as the user left it while they switch Documents; it is not saved.
+ */
+const expanded = ref(false);
 
 const tree = computed(() => buildOutlineTree(props.items));
 /** Ids of the branches the user folded. */
@@ -104,26 +103,40 @@ watch(
 );
 onScopeDispose(() => cancelAnimationFrame(frame));
 
-// Keep the highlighted row in view inside the Outline pane.
+// Keep the highlighted row in view inside the panel, also when it opens.
 const list = ref<HTMLElement | null>(null);
-watch(shownCurrentId, async (id) => {
+watch([shownCurrentId, expanded], async ([id]) => {
   await nextTick();
   if (!id || !list.value) return;
   list.value.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
 });
+
+// A press anywhere outside the panel (the Document, the Document List)
+// collapses it. Choosing a heading inside it does not, so the reader can
+// jump from heading to heading.
+const root = ref<HTMLElement | null>(null);
+function onPointerDown(event: PointerEvent) {
+  if (!root.value?.contains(event.target as Node)) expanded.value = false;
+}
+watch(expanded, (open, _old, onCleanup) => {
+  if (!open) return;
+  document.addEventListener("pointerdown", onPointerDown, true);
+  onCleanup(() => document.removeEventListener("pointerdown", onPointerDown, true));
+});
 </script>
 
 <template>
-  <aside v-if="items.length && collapsedPane" class="outline outline--collapsed">
-    <button type="button" class="outline-toggle" title="Show Outline" @click="collapsedPane = false">‹</button>
-  </aside>
-  <aside v-else-if="items.length" class="outline" :style="{ width: `${width}px` }">
-    <PaneResizer v-model="width" side="left" :min="MIN_WIDTH" :max="MAX_WIDTH" title="Drag to resize" />
-    <header class="outline-header">
-      <span>Outline</span>
-      <button type="button" class="outline-toggle" title="Hide Outline" @click="collapsedPane = true">›</button>
-    </header>
-    <ul ref="list" class="outline-list">
+  <aside v-if="items.length" ref="root" class="outline" :class="{ 'outline--expanded': expanded }">
+    <button
+      type="button"
+      class="outline-button"
+      :aria-expanded="expanded"
+      :title="expanded ? 'Hide Outline' : 'Show Outline'"
+      @click="expanded = !expanded"
+    >
+      <span aria-hidden="true">☰</span> Outline
+    </button>
+    <ul v-show="expanded" ref="list" class="outline-list">
       <li
         v-for="{ node, depth } in rows"
         :key="node.item.id"

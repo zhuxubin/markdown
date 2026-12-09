@@ -1,6 +1,6 @@
 # Markdown Viewer
 
-A read-only macOS desktop viewer for local Markdown files, built for technical documents with a lot of Mermaid diagrams. The window has three panes: the Document List of open files on the left, the rendered Active Document (GFM, syntax highlighting, Mermaid) in the middle, and the Outline of its headings on the right. You can open files from a dialog, by dragging them onto the window, or from Finder ("Open With" or a double-click on `.md` / `.markdown`). Files reload when another editor changes them, and the Session is restored on relaunch.
+A read-only macOS desktop viewer for local Markdown files, built for technical documents with a lot of Mermaid diagrams. The window has two panes: the Document List of open files on the left and the rendered Active Document (GFM, syntax highlighting, Mermaid) on the right, with the Outline of its headings behind a button in the top-right corner that opens it as a floating panel. You can open files with File › Open… (⌘O), by dragging them onto the window, or from Finder ("Open With" or a double-click on `.md` / `.markdown`). Files reload when another editor changes them, and the Session is restored on relaunch.
 
 It is a [MyGo](https://mygo.run) `1.0.0-beta.9` app: a Go service at the repo root (`main.go`, `docs.go`) and a Vue 3 + Vite + TypeScript frontend in `src/`. See `GLOSSARY.md` for the terms used in the code.
 

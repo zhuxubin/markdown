@@ -1,23 +1,22 @@
 import type { DocumentSession, Workspace } from "./workspace";
 
-/** The pane widths saved in the Session. The window size is restored by Go. */
+/**
+ * The pane width saved in the Session. The window size is restored by Go;
+ * the Outline is not saved, it starts collapsed on every launch.
+ */
 export interface Layout {
   sidebarWidth: number;
-  outlineWidth: number;
-  outlineHidden: boolean;
 }
 
 /** The Session as the Go service stores it (see session.go). */
 export type Session = DocumentSession & Layout;
 
-export const defaultLayout: Layout = { sidebarWidth: 220, outlineWidth: 240, outlineHidden: false };
+export const defaultLayout: Layout = { sidebarWidth: 220 };
 
 /** The layout saved in `session`, with defaults for widths it does not have (0). */
 export function layoutOf(session: Partial<Layout>): Layout {
   return {
     sidebarWidth: session.sidebarWidth || defaultLayout.sidebarWidth,
-    outlineWidth: session.outlineWidth || defaultLayout.outlineWidth,
-    outlineHidden: session.outlineHidden ?? false,
   };
 }
 

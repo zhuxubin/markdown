@@ -64,11 +64,10 @@ body {
   color: var(--fg);
 }
 
-/* Three panes: Document List | content | Outline. */
+/* Two panes: Document List | content. The Outline floats over the content. */
 .shell {
   display: grid;
-  /* The Outline pane sets its own width (it resizes and hides itself). */
-  grid-template-columns: var(--sidebar-width, 220px) minmax(0, 1fr) auto;
+  grid-template-columns: var(--sidebar-width, 220px) minmax(0, 1fr);
   height: 100%;
 }
 
@@ -173,7 +172,22 @@ body {
   background: color-mix(in srgb, currentColor 20%, transparent);
 }
 
+/* The find bar on top, then the stage: the scrolling Document with the Outline over it. */
+.content-area {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.content-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
 .content {
+  height: 100%;
   overflow: auto;
 }
 
@@ -301,35 +315,37 @@ body {
   color: var(--muted);
 }
 
-/* Outline pane. */
+/* Outline (OutlinePane.vue): a button over the content's top-right corner
+   that opens a floating panel below it. */
 .outline {
-  position: relative;
-  background: var(--panel);
-  border-left: 1px solid var(--border);
-  box-sizing: border-box;
+  position: absolute;
+  top: 8px;
+  /* Clear of the content's scroll bar. */
+  right: 20px;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  padding: 0;
-  overflow: hidden;
+  align-items: flex-end;
+  max-height: 70vh;
   font-size: 13px;
 }
 
-.outline--collapsed {
-  width: 28px;
-  align-items: center;
-  padding-top: 8px;
-}
-
-.outline-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 8px 8px 12px;
+.outline-button {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
   color: var(--muted);
   font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--fg) 12%, transparent);
 }
 
-.outline-toggle,
+.outline--expanded .outline-button {
+  color: var(--fg);
+}
+
 .outline-fold {
   flex: none;
   width: 18px;
@@ -341,11 +357,17 @@ body {
 }
 
 .outline-list {
-  flex: 1;
-  margin: 0;
-  padding: 0 8px 12px;
+  box-sizing: border-box;
+  width: 280px;
+  min-height: 0;
+  margin: 6px 0 0;
+  padding: 6px;
   overflow: auto;
   list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px color-mix(in srgb, #000 18%, transparent);
 }
 
 .outline-row {
@@ -380,9 +402,6 @@ body {
 
 /* Find bar (Cmd+F), pinned to the top of the content pane. */
 .find-bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
   gap: 6px;
   align-items: center;
