@@ -67,6 +67,91 @@ describe("renderDocument", () => {
     expect(root.querySelector("p code")?.textContent).toBe("code");
   });
 
+  it("strips YAML front-matter from the output", () => {
+    const { root } = render("---\ntitle: Secret\ntags: [a]\n---\n\n# Body");
+
+    expect(root.textContent).not.toContain("Secret");
+    expect(root.querySelector("hr")).toBeNull();
+    expect(root.querySelector("h1")?.textContent).toBe("Body");
+  });
+
+  it("keeps a leading rule when no front-matter block closes", () => {
+    const { root } = render("---\n\ntext");
+
+    expect(root.querySelector("hr")).not.toBeNull();
+    expect(root.textContent).toContain("text");
+  });
+
+  it("renders inline HTML such as details, kbd and img", () => {
+    const { root } = render(
+      [
+        "<details><summary>More</summary>",
+        "",
+        "Hidden text",
+        "",
+        "</details>",
+        "",
+        'Press <kbd>Cmd</kbd>. <img src="a.png" alt="pic" width="10">',
+      ].join("\n"),
+    );
+
+    expect(root.querySelector("details summary")?.textContent).toBe("More");
+    expect(root.querySelector("details")?.textContent).toContain("Hidden text");
+    expect(root.querySelector("kbd")?.textContent).toBe("Cmd");
+    expect(root.querySelector("img")?.getAttribute("alt")).toBe("pic");
+  });
+
+  it("removes scripts, event handlers and javascript: links", () => {
+    const { root } = render(
+      [
+        "<script>alert(1)</script>",
+        "",
+        '<img src="x.png" onerror="alert(2)">',
+        "",
+        '<a href="javascript:alert(3)" onclick="alert(4)">html link</a>',
+        "",
+        "[md link](javascript:alert(5))",
+      ].join("\n"),
+    );
+
+    expect(root.querySelector("script")).toBeNull();
+    expect(root.textContent).not.toContain("alert(1)");
+    const attributes = [...root.querySelectorAll("*")].flatMap((el) => [...el.attributes]);
+    expect(attributes.filter((a) => a.name.startsWith("on"))).toEqual([]);
+    expect(attributes.filter((a) => /javascript:/i.test(a.value))).toEqual([]);
+    expect(root.querySelector("img")?.getAttribute("src")).toBe("x.png");
+    expect(root.querySelector("a")?.textContent).toBe("html link");
+  });
+
+  it("keeps ids, classes and data attributes that later stages rely on", () => {
+    const { root } = render('<h2 id="title" class="diagram" data-source="graph TD">x</h2>');
+
+    const heading = root.querySelector("h2#title");
+    expect(heading?.className).toBe("diagram");
+    expect(heading?.getAttribute("data-source")).toBe("graph TD");
+  });
+
+  it("highlights fenced code with both light and dark theme colors", () => {
+    const { root } = render("```ts\nconst answer: number = 42;\n```");
+
+    const pre = root.querySelector("pre.shiki");
+    expect(pre).not.toBeNull();
+    expect(pre?.textContent).toBe("const answer: number = 42;");
+    // Each token carries its color for both themes, so a theme switch is CSS-only.
+    const tokens = [...pre!.querySelectorAll<HTMLElement>("code span[style]")];
+    expect(tokens.length).toBeGreaterThan(1);
+    expect(tokens.some((t) => t.style.getPropertyValue("--shiki-dark") !== "")).toBe(true);
+    expect(tokens.some((t) => t.style.getPropertyValue("--shiki-light") !== "")).toBe(true);
+  });
+
+  it("shows unknown or missing languages as plain text without throwing", () => {
+    const { root } = render("```nosuchlang\n<a> & b\n```\n\n```\nplain\n```");
+
+    const blocks = [...root.querySelectorAll("pre")];
+    expect(blocks.map((b) => b.textContent)).toEqual(["<a> & b", "plain"]);
+    expect(root.querySelector("pre a")).toBeNull();
+  });
+
   it("returns an empty Outline for now", () => {
     expect(render("# Title").outline).toEqual([]);
   });

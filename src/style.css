@@ -109,6 +109,46 @@ body {
   overflow: auto;
 }
 
+/*
+ * Code highlighting (src/render/highlight.ts). Shiki writes both themes'
+ * colors as --shiki-light / --shiki-dark; these rules pick one. The theme
+ * follows the system unless <html data-theme="light|dark"> overrides it.
+ */
+.markdown-body pre.shiki {
+  background-color: var(--shiki-light-bg);
+  border-radius: 6px;
+}
+
+.markdown-body pre.shiki code {
+  background: none;
+  padding: 12px;
+}
+
+.markdown-body .shiki,
+.markdown-body .shiki span {
+  color: var(--shiki-light);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .markdown-body pre.shiki {
+    background-color: var(--shiki-dark-bg);
+  }
+
+  :root:not([data-theme="light"]) .markdown-body .shiki,
+  :root:not([data-theme="light"]) .markdown-body .shiki span {
+    color: var(--shiki-dark);
+  }
+}
+
+:root[data-theme="dark"] .markdown-body pre.shiki {
+  background-color: var(--shiki-dark-bg);
+}
+
+:root[data-theme="dark"] .markdown-body .shiki,
+:root[data-theme="dark"] .markdown-body .shiki span {
+  color: var(--shiki-dark);
+}
+
 .markdown-body .task-list-item {
   list-style: none;
 }
