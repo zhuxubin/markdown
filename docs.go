@@ -17,6 +17,10 @@ type Docs struct {
 
 	mu      sync.Mutex
 	pending []string
+
+	// emitFile sends a DocFileEvent to the page; tests capture it instead.
+	emitFile func(DocFileEvent)
+	watch    watcher
 }
 
 // OpenRequested tells the page that files arrived from Finder, the Dock or
@@ -37,7 +41,13 @@ type Doc struct {
 
 // NewDocs returns the service using the given dialog.
 func NewDocs(dialog Dialog) *Docs {
-	return &Docs{dialog: dialog, announce: func() { _ = OpenRequested.Broadcast(struct{}{}) }}
+	d := &Docs{
+		dialog:   dialog,
+		announce: func() { _ = OpenRequested.Broadcast(struct{}{}) },
+		emitFile: func(e DocFileEvent) { _ = DocFile.Broadcast(e) },
+	}
+	d.watch.emit = func(e DocFileEvent) { d.emitFile(e) }
+	return d
 }
 
 // queueOpen records a path to open (from OnOpenFile). Paths can arrive
