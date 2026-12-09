@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, watchEffect } from "vue";
+import { computed, ref, watchEffect } from "vue";
 import DocumentView from "./components/DocumentView.vue";
+import FindBar from "./components/FindBar.vue";
 import { useWorkspace } from "./workspace/useWorkspace";
 
 const { workspace, state } = useWorkspace();
 const active = computed(() => state.value.activeDocument);
+const content = ref<HTMLElement | null>(null);
 
 watchEffect(() => {
   document.title = active.value?.name ?? "Markdown Viewer";
@@ -22,7 +24,8 @@ function open() {
     <aside class="sidebar">
       <button type="button" @click="open">Open…</button>
     </aside>
-    <main class="content">
+    <main ref="content" class="content">
+      <FindBar :root="content" :document="active" />
       <DocumentView v-if="active" :key="active.path" :document="active" />
       <div v-else class="empty">
         <p>No Document open.</p>
