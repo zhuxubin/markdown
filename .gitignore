@@ -5,3 +5,4 @@ build/
 *.log
 /.mygo/
 mygo_windows_*.syso
+/markdown-viewer
