@@ -2,7 +2,8 @@
 
 A MyGo `1.0.0-beta.9` desktop app: Go service at the root (`main.go`, `docs.go`), Vue 3 + Vite + TypeScript frontend in `src/`. Run commands from the repo root; Go needs `GOTOOLCHAIN=auto` (the default).
 
-- `bun run check`: every gate (typecheck, boundary check, stylelint, Vitest, `go vet`, `go test`, `vite build`); the pre-commit hook runs it. Other commands are in `package.json` scripts
+- `bun run check`: every gate (typecheck, boundary check, lockfile platform check, stylelint, Vitest, `go vet`, `go test`, `vite build`); the pre-commit hook runs it. Other commands are in `package.json` scripts
+- Dependencies install from npmjs (`bunfig.toml`), not a mirror: a mirror can lack a platform's `@egoist/mygo-cli-*` package, which breaks the macOS CI build
 - `bun run generate` after changing the Go service: regenerates `src/mygo.ts` (the typed Go client; commit it, never hand-edit it)
 - Before using a MyGo API, read `docs/mygo-api.md` (verified beta.9 signatures and gotchas)
 - Manual GUI check: open `fixtures/kitchen-sink.md` in `bun run dev` and follow its checklist

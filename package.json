@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "lint:css": "stylelint \"src/**/*.css\"",
     "check:boundaries": "bun scripts/check-boundaries.ts",
-    "check": "bun run typecheck && bun run check:boundaries && bun run lint:css && bun run test && go vet ./... && go test ./... && vite build",
+    "check:lockfile": "bun scripts/check-lockfile.ts",
+    "check": "bun run typecheck && bun run check:boundaries && bun run check:lockfile && bun run lint:css && bun run test && go vet ./... && go test ./... && vite build",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {

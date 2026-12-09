@@ -1,0 +1,5 @@
+# The official registry: mirrors can lag behind it, and a platform package
+# they lack (such as @egoist/mygo-cli-darwin-arm64) is silently left out of
+# bun.lock, which then breaks the CI build on Apple Silicon.
+[install]
+registry = "https://registry.npmjs.org/"
