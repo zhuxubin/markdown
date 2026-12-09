@@ -91,8 +91,8 @@ export const Docs = {
    */
   statPaths: bind<[string[]], PathStat[]>("Docs.StatPaths", (paths: string[]) => [paths]),
   /**
-   * TakePendingOpens returns the paths queued from Finder, the Dock or the
-   * command line since the last call, and clears the queue.
+   * TakePendingOpens returns the paths queued from Finder or File Explorer,
+   * the Dock or the command line since the last call, and clears the queue.
    */
   takePendingOpens: bind<[], string[]>("Docs.TakePendingOpens", () => []),
   /**
@@ -108,8 +108,8 @@ export const Docs = {
 /** Events sent by the Go side. Subscribe with `events.name.on(listener)`. */
 export const events = {
   /**
-   * OpenRequested tells the page that files arrived from Finder, the Dock or
-   * the command line; it then calls TakePendingOpens.
+   * OpenRequested tells the page that files arrived from Finder or File
+   * Explorer, the Dock or the command line; it then calls TakePendingOpens.
    */
   openRequested: event<{}>("open-requested"),
   /**

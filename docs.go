@@ -34,8 +34,8 @@ type Docs struct {
 	sessionFinal bool
 }
 
-// OpenRequested tells the page that files arrived from Finder, the Dock or
-// the command line; it then calls TakePendingOpens.
+// OpenRequested tells the page that files arrived from Finder or File
+// Explorer, the Dock or the command line; it then calls TakePendingOpens.
 var OpenRequested = mygo.NewEvent[struct{}]("open-requested")
 
 // Dialog asks the user to pick Markdown files. It is an interface so tests
@@ -45,7 +45,8 @@ type Dialog interface {
 }
 
 // markdownExtensions are the file extensions opened as Documents, without
-// the dot: the open dialog's filter and the files Finder hands to the app.
+// the dot: the open dialog's filter and the files Finder or File Explorer
+// hands to the app.
 var markdownExtensions = []string{"md", "markdown"}
 
 // Doc is a Document's path and its Markdown source.
@@ -76,8 +77,8 @@ func (d *Docs) queueOpen(path string) {
 	d.announce()
 }
 
-// TakePendingOpens returns the paths queued from Finder, the Dock or the
-// command line since the last call, and clears the queue.
+// TakePendingOpens returns the paths queued from Finder or File Explorer,
+// the Dock or the command line since the last call, and clears the queue.
 func (d *Docs) TakePendingOpens() []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()

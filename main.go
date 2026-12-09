@@ -24,8 +24,8 @@ func main() {
 		return nil // not a typed nil, so SetWindowTitle sees no window
 	}
 
-	// Finder, Dock drops and command-line args all arrive here, possibly
-	// before the window exists; the page takes them with TakePendingOpens.
+	// Finder, File Explorer, Dock drops and command-line args all arrive here,
+	// possibly before the window exists; the page takes them with TakePendingOpens.
 	mygo.App.SetOpenFileExtensions(markdownExtensions...)
 	mygo.App.OnOpenFile(docs.queueOpen)
 	mygo.App.OnSecondInstance(func([]string, string) {

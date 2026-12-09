@@ -284,7 +284,8 @@ func FileServer(fsys fs.FS) http.Handler   // http.FileServerFS + index.html fal
 - **URL form on Windows** (from the docs, `docs/frontend.md` and `internal/schemehost`; not run on Windows yet):
   WebView2 serves custom schemes at `http://<scheme>.localhost/…` and another host at
   `http://<host>.<scheme>.localhost/…`; MyGo maps them back, so Go still sees `localfile://localhost/…`
-  (or `localfile://<host>/…`). A drive path arrives as `Path="/C:/…"`; a UNC path's server as the Host.
+  (or `localfile://<host>/…`). A drive path arrives as `Path="/C:/…"`. This app loads no UNC paths (other hosts):
+  Windows would connect and sign in to that server.
   Pick the form with `runtime().platform === "win32"` (mygo-runtime). `localImageUrl` in `src/render/links.ts`
   builds both; `imageFilePath` in `images.go` maps them to a file.
 - From the built frontend (`mygo://localhost`) and from the dev server (`http://localhost:5173`),

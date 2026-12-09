@@ -326,7 +326,7 @@ describe("renderDocument", () => {
       const WIN_DOC = "C:\\Users\\me\\notes\\doc.md";
       const winSrc = (markdown: string) => {
         const root = document.createElement("div");
-        root.innerHTML = renderDocument(markdown, WIN_DOC, { imageUrls: "windows" }).html;
+        root.innerHTML = renderDocument(markdown, WIN_DOC, { imageUrls: "http-localhost" }).html;
         return root.querySelector("img")?.getAttribute("src");
       };
 
@@ -335,16 +335,19 @@ describe("renderDocument", () => {
         expect(winSrc("![](img\\a.png)")).toBe("http://localfile.localhost/C:/Users/me/notes/img/a.png");
         expect(winSrc("![](../../pic.svg)")).toBe("http://localfile.localhost/C:/Users/pic.svg");
         expect(winSrc("![](D:\\pics\\x.jpg)")).toBe("http://localfile.localhost/D:/pics/x.jpg");
-        expect(winSrc("![](file:///D:/pics/x.jpg)")).toBe("http://localfile.localhost/D:/pics/x.jpg");
+        expect(winSrc("![](file:///d:/pics/x.jpg)")).toBe("http://localfile.localhost/D:/pics/x.jpg");
       });
 
-      it("puts a UNC share's server in the host, which MyGo hands to Go", () => {
+      it("does not load images from UNC shares or other hosts, which would reach out to that machine", () => {
+        expect(winSrc('<img src="\\\\server\\share\\a.png">')).toBe("\\\\server\\share\\a.png");
+        // A file: URL left as it is is dropped by sanitizing.
+        expect(winSrc("![](file://server/share/a.png)")).toBeNull();
         expect(winSrc("![](//server/share/a.png)")).toBe("//server/share/a.png");
-        const root = document.createElement("div");
-        root.innerHTML = renderDocument("![](img/a.png)", "\\\\server\\share\\doc.md", { imageUrls: "windows" }).html;
-        expect(root.querySelector("img")?.getAttribute("src")).toBe("http://server.localfile.localhost/share/img/a.png");
-        root.innerHTML = renderDocument("![](img/a.png)", "\\\\server\\share\\doc.md").html;
-        expect(root.querySelector("img")?.getAttribute("src")).toBe("localfile://server/share/img/a.png");
+      });
+
+      it("does not throw on a reference that is not a valid URL", () => {
+        expect(() => winSrc('<img src="\\\\a b\\x.png">')).not.toThrow();
+        expect(() => render('<img src="\\\\a b\\x.png">')).not.toThrow();
       });
 
       it("keeps remote images as they are", () => {
@@ -393,6 +396,20 @@ describe("renderDocument", () => {
         "C:\\other\\c.md",
         "C:\\top\\d.md",
       ]);
+    });
+
+    it("upper-cases the drive of a Windows link, so it names the same Document as the open one", () => {
+      const root = document.createElement("div");
+      root.innerHTML = renderDocument("[a](d:/x/b.md)", "C:\\notes\\doc.md").html;
+      expect(root.querySelector("a")?.dataset.path).toBe("D:\\x\\b.md");
+    });
+
+    it("leaves links to a path of the other kind unmarked", () => {
+      expect(link("[a](C:\\notes\\b.md)").kind).toBeUndefined();
+      expect(link("[a](file://server/share/b.md)").kind).toBeUndefined();
+      const root = document.createElement("div");
+      root.innerHTML = renderDocument("[a](file:///notes/b.md)", "C:\\notes\\doc.md").html;
+      expect(root.querySelector("a")?.dataset.link).toBeUndefined();
     });
 
     it("leaves other links unmarked", () => {

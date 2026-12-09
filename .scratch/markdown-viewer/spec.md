@@ -104,7 +104,7 @@
 - **事件流**：Go 到前端的事件包括：要打开的文件（来自 Finder、Dock 或命令行）、文档内容变化、文档丢失、文档恢复。前端到 Go 的通信都通过绑定的方法调用。
 - **拖放**：用 `mygo-runtime` 的 `onFileDrop` 拿到真实路径。前端按扩展名过滤，交给 Go 判断是不是文件夹；是文件夹就提示。
 - **Session 持久化时机**：**Document List**、**Active Document** 或栏宽变化时节流保存；滚动位置节流保存；退出前再强制保存一次。
-- **平台**：macOS 12+（打成一个 universal 包，同时支持 Apple Silicon 和 Intel）和 Windows 10/11（x64、ARM64）。路径按自身形状区分：`C:\…` 和 `\\server\share\…` 是 Windows 路径，`/…` 是 POSIX 路径。本地图片的地址在 Windows 上用 WebView2 的 `http://localfile.localhost/…` 形式。界面里的快捷键提示按平台显示（⌘O / Ctrl+O）。
+- **平台**：macOS 12+（打成一个 universal 包，同时支持 Apple Silicon 和 Intel）和 Windows 10/11（x64、ARM64）。路径按自身形状区分：`C:\…` 是 Windows 路径（比较时不区分大小写），`/…` 是 POSIX 路径。有意不支持从 UNC 共享（`\\server\share\…`）加载图片，因为加载时 Windows 会去连接并登录那台服务器。本地图片的地址在 Windows 上用 WebView2 的 `http://localfile.localhost/…` 形式。界面里的快捷键提示按平台显示（⌘O / Ctrl+O）。
 - **打包**：`mygo build` 在 macOS 上产出 universal `.app` 和 DMG，在 Windows 上产出 exe 和 NSIS 安装包（安装包负责注册文件关联）；`mygo.config.ts` 里声明 `fileAssociations`，扩展名为 `md`、`markdown`。
 - **指向 Missing Document 的链接**：链接指向的路径已在 **Document List** 中时，即使它是 Missing Document，也直接激活它并显示丢失提示；“找不到链接的文件”的提示只用于不在列表中的路径。
 - **界面语言**：All UI text is English.

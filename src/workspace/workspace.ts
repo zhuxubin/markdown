@@ -7,6 +7,7 @@
 
 import type { Doc, PathStat } from "../mygo";
 import { isMarkdownPath, type LinkTarget } from "../render/links";
+import { samePath } from "../render/paths";
 
 /** What the Workspace needs from the Go service. */
 export interface Backend {
@@ -15,7 +16,7 @@ export interface Backend {
   readDoc(path: string): Promise<Doc>;
   /** Says, for each path in order, whether it exists and whether it is a folder. */
   statPaths(paths: string[]): Promise<PathStat[]>;
-  /** Returns and clears the paths queued from Finder, the Dock or the command line. */
+  /** Returns and clears the paths queued from Finder or File Explorer, the Dock or the command line. */
   takePendingOpens(): Promise<string[]>;
   /**
    * Follows the files of the open Documents, replacing the previous list. The
@@ -122,7 +123,7 @@ export interface Workspace {
    * the view takes it when that Document has rendered.
    */
   takeLinkAnchor(path: string): string | undefined;
-  /** Opens the paths queued from Finder, the Dock or the command line. */
+  /** Opens the paths queued from Finder or File Explorer, the Dock or the command line. */
   openPending(): Promise<void>;
   /** Asks the user for files with the open dialog, then opens them. */
   openFromDialog(): Promise<void>;
@@ -183,8 +184,9 @@ export function createWorkspace(backend: Backend): Workspace {
     for (const listener of listeners) listener(state);
   }
 
+  /** The open Document at `path`; Windows paths match whatever their case. */
   function find(path: string): Document | undefined {
-    return state.documents.find((d) => d.path === path);
+    return state.documents.find((d) => samePath(d.path, path));
   }
 
   /** Replaces the open Document at `path` with a changed copy, in the list and as the Active Document. */
@@ -235,12 +237,12 @@ export function createWorkspace(backend: Backend): Workspace {
     } catch {
       return false; // removed between the check and the read
     }
-    return state.activeDocument?.path === path;
+    return state.activeDocument !== null && samePath(state.activeDocument.path, path);
   }
 
   async function open(paths: string[]) {
     if (paths.length === 0) return;
-    const toRead = [...new Set(paths)].filter((path) => !find(path));
+    const toRead = paths.filter((path, i) => !find(path) && paths.findIndex((p) => samePath(p, path)) === i);
     const read = await Promise.all(toRead.map((path) => backend.readDoc(path)));
     const documents = [...state.documents];
     for (const doc of read) {
@@ -254,13 +256,11 @@ export function createWorkspace(backend: Backend): Workspace {
         });
       }
     }
-    const last = paths[paths.length - 1]!;
-    setState({
-      ...state,
-      documents,
-      activeDocument: documents.find((doc) => doc.path === last) ?? state.activeDocument,
-    });
-    if (stale.has(last) && state.activeDocument?.path === last) await reread(last);
+    const lastPath = paths[paths.length - 1]!;
+    const activeDocument = documents.find((doc) => samePath(doc.path, lastPath)) ?? state.activeDocument;
+    setState({ ...state, documents, activeDocument });
+    const last = activeDocument?.path;
+    if (last !== undefined && stale.has(last)) await reread(last);
   }
 
   return {
@@ -272,11 +272,12 @@ export function createWorkspace(backend: Backend): Workspace {
       const doc = find(path);
       if (!doc) return;
       if (doc !== state.activeDocument) setState({ ...state, activeDocument: doc });
-      if (stale.has(path)) await reread(path);
+      if (stale.has(doc.path)) await reread(doc.path);
     },
-    close(path) {
-      const index = state.documents.findIndex((d) => d.path === path);
+    close(closing) {
+      const index = state.documents.findIndex((d) => samePath(d.path, closing));
       if (index < 0) return;
+      const path = state.documents[index]!.path;
       stale.delete(path);
       scroll.delete(path);
       if (linkAnchor?.path === path) linkAnchor = undefined;
@@ -357,7 +358,7 @@ export function createWorkspace(backend: Backend): Workspace {
     },
     async restoreSession(session) {
       const saved = session.documents.filter(
-        (d, i) => session.documents.findIndex((o) => o.path === d.path) === i,
+        (d, i) => session.documents.findIndex((o) => samePath(o.path, d.path)) === i,
       );
       const documents = await Promise.all(
         saved.map(async ({ path }): Promise<Document> => {
@@ -397,12 +398,17 @@ function fileName(path: string): string {
   return segments(path).at(-1) ?? path;
 }
 
+/** File names compare without case, so `README.md` and `readme.md` are told apart by folder. */
+function sameName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
 function displayName(path: string, openPaths: string[]): string {
   const name = fileName(path);
   const folders = (p: string) => segments(p).slice(0, -1).filter(Boolean);
   const own = folders(path);
   const others = openPaths
-    .filter((p) => p !== path && fileName(p) === name)
+    .filter((p) => p !== path && sameName(fileName(p), name))
     .map(folders);
   if (others.length === 0) return name;
   // Climb from the parent folder until no other same-named Document shares the suffix.

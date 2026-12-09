@@ -95,6 +95,35 @@ describe("Workspace", () => {
     expect(workspace.state.activeDocument?.path).toBe("/a.md");
   });
 
+  describe("Windows paths", () => {
+    it("treats paths that differ only in case as the same Document", async () => {
+      const workspace = createWorkspace(fakeBackend({ "C:\\Notes\\a.md": "a", "c:\\notes\\A.md": "a" }));
+
+      await workspace.open(["C:\\Notes\\a.md"]);
+      await workspace.open(["c:\\notes\\A.md"]);
+
+      expect(workspace.state.documents.map((d) => d.path)).toEqual(["C:\\Notes\\a.md"]);
+      expect(workspace.state.activeDocument?.path).toBe("C:\\Notes\\a.md");
+    });
+
+    it("switches to the open Document when a link names it in another case", async () => {
+      const workspace = createWorkspace(fakeBackend({ "C:\\n\\a.md": "a", "C:\\n\\B.md": "b" }));
+      await workspace.open(["C:\\n\\B.md", "C:\\n\\a.md"]);
+
+      expect(await workspace.openLinked("C:\\N\\b.md")).toBe(true);
+
+      expect(workspace.state.documents).toHaveLength(2);
+      expect(workspace.state.activeDocument?.path).toBe("C:\\n\\B.md");
+    });
+
+    it("tells same-named Documents apart whatever their case", async () => {
+      const workspace = createWorkspace(fakeBackend({ "C:\\x\\README.md": "", "C:\\y\\readme.md": "" }));
+      await workspace.open(["C:\\x\\README.md", "C:\\y\\readme.md"]);
+
+      expect(workspace.displayName("C:\\x\\README.md")).toBe("README.md — x");
+    });
+  });
+
   describe("closing", () => {
     const files = { "/a.md": "a", "/b.md": "b", "/c.md": "c" };
 

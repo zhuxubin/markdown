@@ -5,17 +5,17 @@
  * can be handled without parsing its URL again.
  */
 
-import { fileUrlOf, isWindowsPath, pathOfFileUrl } from "./paths";
+import { decode, fileUrlOf, pathKindOf, pathOfFileUrl, type PathKind } from "./paths";
 
 /** The custom scheme Go serves local images on (LocalImageScheme in images.go). */
 export const LOCAL_IMAGE_SCHEME = "localfile";
 
 /**
  * The URL form the page loads custom schemes at: `localfile://localhost/…`
- * in WKWebView, and `http://localfile.localhost/…` in WebView2 (Windows),
- * which MyGo maps back to the scheme before Go sees the request.
+ * (`scheme`, WKWebView), or `http://localfile.localhost/…` (`http-localhost`,
+ * WebView2 on Windows), which MyGo maps back before Go sees the request.
  */
-export type ImageUrlForm = "scheme" | "windows";
+export type ImageUrlForm = "scheme" | "http-localhost";
 
 /**
  * What a link points at:
@@ -40,30 +40,31 @@ export interface LinkTarget {
 
 /**
  * The URL the page loads the local image at absolute `path` from. Go gets
- * the path as `/C:/…` for a Windows drive path, and a UNC share's server as
- * the host (see images.go).
+ * a Windows drive path as `/C:/…` (see images.go).
  */
 export function localImageUrl(path: string, form: ImageUrlForm = "scheme"): string {
-  const url = new URL(fileUrlOf(path));
-  const host = url.host || "localhost";
-  return form === "windows"
-    ? `http://${host === "localhost" ? "" : `${host}.`}${LOCAL_IMAGE_SCHEME}.localhost${url.pathname}`
-    : `${LOCAL_IMAGE_SCHEME}://${host}${url.pathname}`;
+  const urlPath = new URL(fileUrlOf(path)).pathname;
+  return form === "http-localhost"
+    ? `http://${LOCAL_IMAGE_SCHEME}.localhost${urlPath}`
+    : `${LOCAL_IMAGE_SCHEME}://localhost${urlPath}`;
 }
 
 /**
  * Rewrites local image sources to the local image protocol and marks each
  * link with its kind (`data-link`, plus `data-path` / `data-anchor`).
  * Relative paths resolve against the folder of `docPath`, the Document's
- * absolute path (POSIX or Windows). `imageUrls` is the webview's URL form
- * for the local image scheme. Runs before sanitizing, which keeps `data-*` attributes and
- * allows the local image scheme.
+ * absolute path (POSIX or Windows), and give paths of the same kind;
+ * references of the other kind are not local. `imageUrls` is the webview's
+ * URL form for the local image scheme. Runs before sanitizing, which keeps
+ * `data-*` attributes and allows the local image scheme.
  */
 export function resolveLocalReferences(html: string, docPath: string, imageUrls: ImageUrlForm = "scheme"): string {
   const template = document.createElement("template");
   template.innerHTML = html;
   const root = template.content;
-  const base = { url: fileUrlOf(docPath), docPath };
+  const kind = pathKindOf(docPath);
+  if (kind === null) return html; // not an absolute path: nothing to resolve against
+  const base: Base = { url: fileUrlOf(docPath), kind };
 
   for (const img of root.querySelectorAll("img[src]")) {
     const path = localPath(img.getAttribute("src")!, base);
@@ -98,64 +99,49 @@ export function isMarkdownPath(path: string): boolean {
   return MARKDOWN_FILE.test(path);
 }
 
-/** The Document references resolve against: its `file:` URL and its path. */
+/** The Document references resolve against: its `file:` URL and its path kind. */
 interface Base {
   url: string;
-  docPath: string;
-}
-
-/** `ref` as a Windows path when it is one, as written or as markdown-it encodes it; else null. */
-function windowsPathOf(ref: string): string | null {
-  const path = decode(ref.replace(/%5C/gi, "\\"));
-  return isWindowsPath(path) ? path : null;
+  kind: PathKind;
 }
 
 function classify(href: string | null, base: Base): Omit<LinkTarget, "href"> | null {
   if (href === null) return null;
   if (href.startsWith("#")) return { kind: "anchor", anchor: decode(href.slice(1)) };
-  const scheme = windowsPathOf(href) !== null ? undefined : SCHEME.exec(href)?.[1]?.toLowerCase();
+  const scheme = SCHEME.exec(href)?.[1]?.toLowerCase();
   if (scheme === "http" || scheme === "https" || scheme === "mailto") return { kind: "external" };
   const url = localUrl(href, base);
-  if (!url) return null;
-  const path = pathOfFileUrl(url, base.docPath);
-  if (!isMarkdownPath(path)) return null;
+  const path = url && pathOfFileUrl(url, base.kind);
+  if (!path || !isMarkdownPath(path)) return null;
   return { kind: "document", path, anchor: url.hash ? decode(url.hash.slice(1)) : undefined };
 }
 
 /** The absolute path a local image or link points at, or null if it is not local. */
 function localPath(src: string, base: Base): string | null {
   const url = localUrl(src, base);
-  return url ? pathOfFileUrl(url, base.docPath) : null;
+  return url && pathOfFileUrl(url, base.kind);
 }
 
 /**
- * Resolves a relative path, absolute path (POSIX or Windows) or file: URL
- * against the Document; null for anything else.
+ * Resolves a relative path, absolute path or file: URL against the
+ * Document; null for anything else (another scheme, a remote host, a
+ * reference that is not a URL).
  */
 function localUrl(ref: string, base: Base): URL | null {
+  if (ref.startsWith("//")) return null; // protocol-relative: a remote host
   // A Windows path (`C:\x.png`, which markdown-it encodes as `C:%5Cx.png`)
   // looks like a URL of scheme `c`.
-  const windowsPath = windowsPathOf(ref);
-  if (windowsPath !== null) return new URL(fileUrlOf(windowsPath));
-  if (ref.startsWith("//")) return null; // protocol-relative: a remote host
+  const windowsPath = decode(ref.replace(/%5C/gi, "\\"));
+  const absolute = pathKindOf(windowsPath) === "windows" ? fileUrlOf(windowsPath) : null;
   const scheme = SCHEME.exec(ref)?.[1]?.toLowerCase();
-  if (scheme !== undefined && scheme !== "file") return null;
+  if (!absolute && scheme !== undefined && scheme !== "file") return null;
   // In a Windows Document, a relative path may use backslashes
   // (`img\a.png`), which markdown-it encodes as `%5C`. (CommonMark drops a
   // backslash before punctuation, so `..\x` arrives as `..x`, as on GitHub.)
-  const relative =
-    isWindowsPath(base.docPath) && scheme === undefined ? ref.replace(/\\|%5C/gi, "/") : ref;
+  const relative = base.kind === "windows" && scheme === undefined ? ref.replace(/\\|%5C/gi, "/") : ref;
   try {
-    return new URL(relative, base.url);
+    return new URL(absolute ?? relative, base.url);
   } catch {
     return null;
-  }
-}
-
-function decode(text: string): string {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return text;
   }
 }

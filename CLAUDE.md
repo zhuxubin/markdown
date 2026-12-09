@@ -15,7 +15,7 @@ Layout and test seams (tests sit next to the module, named `<module>.test.ts` / 
 - `docs.go`: the Go service bound with `mygo.Bind`. Native-only parts (dialogs, shell, the window) sit behind interfaces so `go test` injects fakes
 - `src/components/`: Vue components; they only read Workspace state and call its operations
 
-Targets macOS (universal: Apple Silicon + Intel) and Windows. A Document path can be POSIX or Windows (`C:\…`, `\\server\share\…`): go through `src/render/paths.ts` and split names on both separators. Platform-dependent UI (image URL form, shortcut hints) comes from `src/platform.ts`.
+Targets macOS (universal: Apple Silicon + Intel) and Windows. A Document path can be POSIX or a Windows drive path (`C:\…`; UNC shares are not loaded from, on purpose): go through `src/render/paths.ts` (`pathKindOf`, `samePath`: Windows paths compare without case) and split names on both separators. Platform-dependent UI (image URL form, shortcut hints) comes from `src/platform.ts`.
 
 Keep `mygo`, `mygo-runtime` and `mygo-cli` all at exactly `1.0.0-beta.9`, and `typescript` at `~5.9` (vue-tsc breaks on TS 7).
 

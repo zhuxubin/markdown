@@ -98,17 +98,24 @@ func TestImageHandlerReturnsNotFoundForAFolderNamedLikeAnImage(t *testing.T) {
 func TestImageFilePathMapsTheURLToAPathOfTheOS(t *testing.T) {
 	cases := []struct {
 		goos, host, urlPath, want string
+		ok                        bool
 	}{
-		{"darwin", "localhost", "/Users/me/a b.png", "/Users/me/a b.png"},
-		{"darwin", "", "/Users/me/../x.png", "/Users/x.png"},
-		{"windows", "localhost", "/C:/Users/me/a b.png", `C:\Users\me\a b.png`},
-		{"windows", "localhost", "/d:/pics/../x.png", `d:\x.png`},
-		// A UNC path (\\server\share\…) has its server as the URL's host.
-		{"windows", "server", "/share/pics/x.png", `\\server\share\pics\x.png`},
+		{"darwin", "localhost", "/Users/me/a b.png", "/Users/me/a b.png", true},
+		{"darwin", "", "/Users/me/../x.png", "/Users/x.png", true},
+		{"windows", "localhost", "/C:/Users/me/a b.png", `C:\Users\me\a b.png`, true},
+		{"windows", "", "/d:/pics/../x.png", `d:\x.png`, true},
+		// `..` cannot climb above the drive.
+		{"windows", "localhost", "/C:/../../x.png", `C:\x.png`, true},
+		// Not a drive path: it would be relative to the working directory.
+		{"windows", "localhost", "/Users/x.png", "", false},
+		// Another host would be a UNC share, which the app does not load from.
+		{"windows", "server", "/share/x.png", "", false},
+		{"darwin", "server", "/share/x.png", "", false},
 	}
 	for _, c := range cases {
-		if got := imageFilePath(c.goos, c.host, c.urlPath); got != c.want {
-			t.Errorf("imageFilePath(%q, %q, %q) = %q, want %q", c.goos, c.host, c.urlPath, got, c.want)
+		got, ok := imageFilePath(c.goos, c.host, c.urlPath)
+		if got != c.want || ok != c.ok {
+			t.Errorf("imageFilePath(%q, %q, %q) = %q, %v, want %q, %v", c.goos, c.host, c.urlPath, got, ok, c.want, c.ok)
 		}
 	}
 }

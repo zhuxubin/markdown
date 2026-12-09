@@ -172,6 +172,6 @@ flowchart LR
 
 ### Windows only
 
-12. Images load, including `../` and absolute `C:\…` paths; a link to `linked.md` opens it.
+12. The images above load (`./img/sample.svg`); add `![](C:\path\to\a.png)` with a real absolute path and `![](../some.png)` to check those; a link to `linked.md` opens it, and opening `kitchen-sink.md` again with other letter case does not add a second entry.
 13. The empty state says Ctrl+O; Ctrl+F finds.
 14. After installing: File Explorer's "Open with" lists the app, and a second file opened while it runs joins the window.

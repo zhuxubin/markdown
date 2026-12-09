@@ -17,8 +17,9 @@ export default defineConfig({
   out: "build",
   // 1024x1024 PNG, generated from resources/icon.svg (see the comment there).
   icon: "resources/icon.png",
-  // Writes CFBundleDocumentTypes into Info.plist so Finder offers the app
-  // under "Open With" for these extensions and delivers them to OnOpenFile.
+  // Makes the app an "Open With" choice for these extensions, which arrive at
+  // OnOpenFile: on macOS through CFBundleDocumentTypes in Info.plist (Finder),
+  // on Windows through the installer's registration (File Explorer).
   fileAssociations: [
     {
       ext: ["md", "markdown"],

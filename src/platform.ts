@@ -8,7 +8,7 @@ import type { ImageUrlForm } from "./render/links";
 const onWindows = isMyGo() ? runtime().platform === "win32" : /^Win/.test(navigator.platform);
 
 /** The local image URL form of this platform's webview (WebView2 on Windows). */
-export const imageUrlForm: ImageUrlForm = onWindows ? "windows" : "scheme";
+export const imageUrlForm: ImageUrlForm = onWindows ? "http-localhost" : "scheme";
 
 /** A shortcut as this platform writes it: `⌘O` on macOS, `Ctrl+O` on Windows. */
 export function shortcut(key: string): string {
