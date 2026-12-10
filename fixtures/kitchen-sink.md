@@ -172,17 +172,18 @@ flowchart LR
 
 ### Editing
 
-12. Switch to Edit (the switch at the bar's right, or ⌘E / Ctrl+E): the source is on the left, the preview on the right, and the bar's left side is the Markdown toolbar. Drag the divider: both sides resize.
-13. Select a word and click Bold: it is wrapped in `**` and stays selected; click again: the markers go away. Hover a button for its shortcut. Tab indents two spaces, Shift+Tab takes them back.
-14. Type: the preview follows a moment later, and the bar says *● Unsaved* with a Save button; the Document List shows a dot.
-15. Save with ⌘S / Ctrl+S, File > Save or the button: the dot goes away and the file on disk has the change.
-16. Edit the file in another editor while it has unsaved changes: the bar says *Changed on disk* and a Reload appears; Reload drops the draft and shows the file.
-17. With unsaved changes, switch Documents, close the Document, and quit: each asks Save / Discard / Cancel; Cancel keeps you where you were, and quitting with Cancel keeps the window open.
-18. Open a Windows-saved file (CRLF) in the app, add a line and save: the file still uses CRLF (`file` or `git diff` shows no whole-file change).
-19. Read mode: the bar shows the file name; the Document renders the draft while there is one, and Save is still offered.
+12. Switch to Edit (the switch at the bar's right, or ⌘E / Ctrl+E): the source is on the left, the preview on the right, and the bar's left side is the Markdown toolbar. Drag the divider: both sides resize. Long lines do not wrap; the editor scrolls sideways instead.
+13. Scroll either pane: the other follows, block by block — a Mermaid diagram that is tall in the preview still lines up. Both ends meet at the bottom, and scrolling one does not make the other push back.
+14. Select a word and click Bold: it is wrapped in `**` and stays selected; click again: the markers go away. Hover a button for its shortcut. Tab indents two spaces, Shift+Tab takes them back.
+15. Type: the preview follows a moment later, and the bar says *● Unsaved* with a Save button; the Document List shows a dot.
+16. Save with ⌘S / Ctrl+S, File > Save or the button: the dot goes away and the file on disk has the change.
+17. Edit the file in another editor while it has unsaved changes: the bar says *Changed on disk* and a Reload appears; Reload drops the draft and shows the file.
+18. With unsaved changes, switch Documents, close the Document, and quit: each asks Save / Discard / Cancel; Cancel keeps you where you were, and quitting with Cancel keeps the window open.
+19. Open a Windows-saved file (CRLF) in the app, add a line and save: the file still uses CRLF (`file` or `git diff` shows no whole-file change).
+20. Read mode: the bar shows the file name; the Document renders the draft while there is one, and Save is still offered.
 
 ### Windows only
 
-20. The images above load (`./img/sample.svg`); add `![](C:\path\to\a.png)` with a real absolute path and `![](../some.png)` to check those; a link to `linked.md` opens it, and opening `kitchen-sink.md` again with other letter case does not add a second entry.
-21. The empty state says Ctrl+O; Ctrl+F finds; the shortcuts read Ctrl+B / Ctrl+I / Ctrl+K / Ctrl+S / Ctrl+E, and they work.
-22. After installing: File Explorer's "Open with" lists the app, and a second file opened while it runs joins the window.
+21. The images above load (`./img/sample.svg`); add `![](C:\path\to\a.png)` with a real absolute path and `![](../some.png)` to check those; a link to `linked.md` opens it, and opening `kitchen-sink.md` again with other letter case does not add a second entry.
+22. The empty state says Ctrl+O; Ctrl+F finds; the shortcuts read Ctrl+B / Ctrl+I / Ctrl+K / Ctrl+S / Ctrl+E, and they work.
+23. After installing: File Explorer's "Open with" lists the app, and a second file opened while it runs joins the window.

@@ -86,7 +86,13 @@ async function onKeydown(event: KeyboardEvent) {
   await apply(command);
 }
 
-defineExpose({ apply });
+defineExpose({
+  apply,
+  /** The textarea itself, which the scroll sync needs. */
+  get element(): HTMLTextAreaElement | null {
+    return area.value;
+  },
+});
 </script>
 
 <template>
@@ -94,6 +100,7 @@ defineExpose({ apply });
     ref="area"
     class="editor"
     :value="text"
+    wrap="off"
     spellcheck="false"
     autocapitalize="off"
     autocomplete="off"

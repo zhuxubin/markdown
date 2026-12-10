@@ -44,7 +44,14 @@ _Avoid_: 视图、状态、布局
 _Avoid_: 编辑视图、分屏
 
 **Editor（编辑器）**:
-**Edit Mode** 左侧的源码输入区，持有光标和选区。
+**Edit Mode** 左侧的源码输入区，持有光标和选区。不开软换行，一行源码就是一行。
+
+**Preview（预览）**:
+**Edit Mode** 右侧渲染出来的 **Document**，随 **Draft** 变化。
+
+**Scroll Sync（滚动同步）**:
+**Edit Mode** 下 **Editor** 与 **Preview** 一起滚动：滚哪一侧就带另一侧，两端对齐首尾。靠渲染块上的源码行号（`data-line`）换算位置，不按滚动比例。
+_Avoid_: 联动、跟随滚动
 
 **Toolbar（工具栏）**:
 **Edit Mode** 下窗口顶部那一栏的左侧部分，按钮对 **Editor** 的选区套用 Markdown 语法。

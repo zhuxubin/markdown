@@ -5,6 +5,7 @@ import { diagramFence } from "./diagramFence";
 import { stripFrontMatter } from "./frontmatter";
 import { headingIds, type HeadingEnv } from "./headings";
 import { highlightCode } from "./highlight";
+import { lineAttributes } from "./lineAttributes";
 import { resolveLocalReferences, type ImageUrlForm } from "./links";
 import { sanitizeHtml } from "./sanitize";
 
@@ -33,8 +34,10 @@ const md = new MarkdownIt({
   .use(tasklist)
   .use(footnote)
   .use(headingIds)
-  // Last: it wraps the fence rule (which calls `highlight`) and takes over `mermaid` fences.
-  .use(diagramFence);
+  // Wraps the fence rule (which calls `highlight`) and takes over `mermaid` fences.
+  .use(diagramFence)
+  // Last: it labels whatever fence rule is in place by then with `data-line`.
+  .use(lineAttributes);
 
 // markdown-it refuses `file:` URLs; allow them so `![](file:///…)` reaches
 // `resolveLocalReferences`, which loads it through the local image protocol.

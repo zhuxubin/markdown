@@ -57,6 +57,9 @@ body,
 #app {
   height: 100%;
   margin: 0;
+  /* The panes scroll; the window itself never does. Without this, a sub-pixel
+     overflow in the WebView shows a scrollbar on the page's right edge. */
+  overflow: hidden;
 }
 
 body {
@@ -69,6 +72,7 @@ body {
   display: grid;
   grid-template-columns: var(--sidebar-width, 220px) minmax(0, 1fr);
   height: 100%;
+  overflow: hidden;
 }
 
 .sidebar {
@@ -323,6 +327,7 @@ body {
   flex: 1;
   min-height: 0;
   padding: 24px 20px;
+  overflow: auto;
   border: 0;
   outline: none;
   background: var(--bg);
@@ -332,6 +337,9 @@ body {
   line-height: 1.6;
   tab-size: 2;
   resize: none;
+  /* No soft wrapping: scrolling syncs by source line, and a wrapped line
+     would hide how many lines a pane has scrolled. */
+  white-space: pre;
 }
 
 .preview {

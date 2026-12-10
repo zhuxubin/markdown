@@ -14,6 +14,7 @@ import { shortcut } from "./platform";
 import { linkTarget } from "./render/links";
 import type { OutlineItem } from "./render/render";
 import { keepScroll, type Scroller } from "./view/keepScroll";
+import { syncScroll, type ScrollSync } from "./view/scrollSync";
 import type { Mode } from "./workspace/session";
 import { useWorkspace } from "./workspace/useWorkspace";
 import { APP_TITLE, type Document } from "./workspace/workspace";
@@ -114,6 +115,23 @@ function onDraft(text: string) {
   const doc = active.value;
   if (doc) workspace.setDraft(doc.path, text);
 }
+
+// Edit mode scrolls the source and the preview together; the sync belongs to
+// the two elements, so it is rebuilt when either one is replaced (a switch
+// between modes, or to another Document).
+let sync: ScrollSync | undefined;
+onBeforeUnmount(() => sync?.dispose());
+watch(
+  [editDoc, () => content.value, () => editor.value?.element],
+  ([doc, preview, area]) => {
+    sync?.dispose();
+    sync = doc && preview && area ? syncScroll(area, preview) : undefined;
+    // The preview's position is the one kept in the Session: the editor
+    // starts where the preview already is, not at its top.
+    if (sync) requestAnimationFrame(() => sync?.realign());
+  },
+  { flush: "post" },
+);
 
 function onCommand(command: Command) {
   void editor.value?.apply(command);

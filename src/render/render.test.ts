@@ -90,7 +90,8 @@ describe("renderDocument", () => {
     const { html, root } = render("```mermaid\nA[<script>x</script> & y] --> B\n```");
 
     // The sanitized HTML still holds the placeholder markup, source escaped as text.
-    expect(html).toContain('<div class="diagram"><pre class="diagram-source" data-no-find="">');
+    expect(html).toContain('data-line="1" class="diagram"');
+    expect(html).toContain('<pre class="diagram-source" data-no-find="">');
     expect(html).toContain("A[&lt;script&gt;x&lt;/script&gt; &amp; y] --&gt; B");
     expect(root.querySelector("div.diagram > pre.diagram-source")?.textContent).toBe(
       "A[<script>x</script> & y] --> B\n",
@@ -276,7 +277,7 @@ describe("renderDocument", () => {
 
       expect(outline.map((item) => item.id)).toEqual(["title", "body", "forms"]);
       // Ids that DOM-clobbering protection would strip survive the sanitize step.
-      expect(html).toContain('<h1 id="title">Title</h1>');
+      expect(html).toContain('<h1 id="title" data-line="1">Title</h1>');
       expect([...root.querySelectorAll("h1, h2, h3")].map((h) => h.id)).toEqual(outline.map((item) => item.id));
       expect(root.querySelector("b")?.textContent).toBe("html");
     });
@@ -420,5 +421,39 @@ describe("renderDocument", () => {
     it("marks footnote references as anchors", () => {
       expect(link("Claim.[^1]\n\n[^1]: Source.").kind).toBe("anchor");
     });
+  });
+});
+
+describe("source lines", () => {
+  it("labels each top-level block with the line it starts on", () => {
+    const { root } = render(
+      "# Title\n\nA paragraph.\n\n- a\n- b\n\n> quote\n\n| a | b |\n| --- | --- |\n| 1 | 2 |",
+    );
+
+    const labelled = [...root.querySelectorAll<HTMLElement>("[data-line]")].map((el) => [
+      el.tagName.toLowerCase(),
+      el.dataset.line,
+    ]);
+    expect(labelled).toEqual([
+      ["h1", "1"],
+      ["p", "3"],
+      ["ul", "5"],
+      ["blockquote", "8"],
+      ["table", "10"],
+    ]);
+  });
+
+  it("labels a fence, and the Diagram a mermaid fence turns into", () => {
+    const { root } = render("\n\n```ts\nconst a = 1;\n```\n\n```mermaid\ngraph TD; A-->B\n```");
+
+    expect(root.querySelector<HTMLElement>("pre")?.dataset.line).toBe("3");
+    expect(root.querySelector<HTMLElement>("div.diagram")?.dataset.line).toBe("7");
+  });
+
+  it("labels the outermost block only, not the blocks nested in it", () => {
+    const { root } = render("- a\n  - b\n");
+
+    expect(root.querySelectorAll("[data-line]")).toHaveLength(1);
+    expect(root.querySelector("ul")?.dataset.line).toBe("1");
   });
 });
