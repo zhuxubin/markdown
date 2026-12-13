@@ -4,6 +4,7 @@ import { diagramRenderer } from "../diagram/mermaid";
 import { onLanguageLoaded } from "../render/highlight";
 import { imageUrlForm } from "../platform";
 import { renderDocument, type OutlineItem } from "../render/render";
+import { attachImageZoom } from "../view/zoomViewer";
 import type { Document } from "../workspace/workspace";
 
 const props = defineProps<{ document: Document }>();
@@ -43,13 +44,23 @@ const rendered = computed(() => {
 const body = ref<HTMLElement>();
 let detach: (() => void) | undefined;
 
-// After each render's HTML is in the DOM, hand its Diagram placeholders to the renderer.
+// After each render's HTML is in the DOM, hand its Diagram placeholders to the
+// renderer and let clicks on its images open the zoom viewer.
 watch(
   [body, () => rendered.value.html],
   ([el]) => {
     detach?.();
-    detach = el ? diagramRenderer.attach(el) : undefined;
-    if (el) emit("rendered");
+    if (!el) {
+      detach = undefined;
+      return;
+    }
+    const stopDiagrams = diagramRenderer.attach(el);
+    const stopImages = attachImageZoom(el);
+    detach = () => {
+      stopDiagrams();
+      stopImages();
+    };
+    emit("rendered");
   },
   { flush: "post", immediate: true },
 );

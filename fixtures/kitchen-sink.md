@@ -160,7 +160,7 @@ flowchart LR
 
 1. Front-matter hidden; GFM table, tasks, footnote render; no alert fired.
 2. Code is highlighted; `rust` appears plain, then highlights a moment later.
-3. Every Diagram above renders; the broken one shows its error. Click one: zoom with the wheel, drag to pan, Esc to close. Copy works.
+3. Every Diagram above renders; the broken one shows its error. Click one: zoom with the wheel, drag to pan, Esc to close. Copy works. An image under *Images* opens the same viewer when clicked.
 4. The Outline starts collapsed as a button at the content's top right. Click it: a floating panel shows H1–H4, folds, scrolls smoothly on click (the panel stays open), and highlights the heading you are reading. Clicking the button again or the Document collapses it, switching Documents does not; Cmd+F (Ctrl+F) pushes it below the find bar.
 5. Each link in *Links* does what it says; `linked.md#target-heading` lands on the heading.
 6. Cmd+F (Ctrl+F) "diagram": matches are highlighted, Enter steps through them, and none match inside a drawn Diagram.

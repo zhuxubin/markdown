@@ -2,11 +2,13 @@
  * The Diagram renderer: finds the Diagram placeholders the render pipeline
  * emits (`.diagram > pre.diagram-source`), renders each one once it scrolls
  * into view, shows the error and source in place when a Diagram fails, adds a
- * copy-source button, and opens a zoomable viewer on click.
+ * copy-source button, and opens the zoom viewer on click.
  *
  * Mermaid itself, visibility (IntersectionObserver) and the clipboard are
  * injected, so this runs under jsdom; `mermaidRender.ts` is the real adapter.
  */
+
+import { openViewer } from "../view/zoomViewer";
 
 export type DiagramTheme = "light" | "dark";
 
@@ -159,134 +161,4 @@ function flash(button: HTMLButtonElement, text: string): void {
   const original = "Copy";
   button.textContent = text;
   setTimeout(() => (button.textContent = original), 1500);
-}
-
-const MIN_SCALE = 0.1;
-const MAX_SCALE = 20;
-const ZOOM_STEP = 1.25;
-
-const clampScale = (scale: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
-
-function viewerButton(className: string, text: string, title: string): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = className;
-  button.textContent = text;
-  button.title = title;
-  return button;
-}
-
-/**
- * The zoom viewer: a full-window layer with a copy of the SVG. Wheel zooms
- * around the pointer, the −/+ buttons step the zoom around the centre, dragging
- * pans, the reset button restores the fit, Esc or a click on the backdrop closes
- * it.
- */
-function openViewer(svg: SVGSVGElement): void {
-  document.querySelector(".diagram-viewer")?.remove();
-
-  const viewer = document.createElement("div");
-  viewer.className = "diagram-viewer";
-  const stage = document.createElement("div");
-  stage.className = "diagram-viewer-stage";
-  const copy = svg.cloneNode(true) as SVGSVGElement;
-  // Mermaid caps the inline SVG with max-width; in the viewer it fills the window.
-  copy.style.maxWidth = "none";
-  copy.removeAttribute("width");
-  copy.removeAttribute("height");
-  stage.append(copy);
-
-  const controls = document.createElement("div");
-  controls.className = "diagram-viewer-controls";
-  const zoomOut = viewerButton("diagram-viewer-zoom-out", "−", "Zoom out");
-  const reset = viewerButton("diagram-viewer-reset", "Reset", "Reset zoom");
-  const zoomIn = viewerButton("diagram-viewer-zoom-in", "+", "Zoom in");
-  controls.append(zoomOut, reset, zoomIn);
-  viewer.append(stage, controls);
-
-  let scale = 1;
-  let x = 0;
-  let y = 0;
-  const apply = () => (stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`);
-  apply();
-
-  // The stage scales around its centre, so stepping the scale alone zooms about
-  // the middle of the window.
-  const step = (factor: number) => {
-    scale = clampScale(scale * factor);
-    apply();
-  };
-  zoomIn.addEventListener("click", (event) => {
-    event.stopPropagation();
-    step(ZOOM_STEP);
-  });
-  zoomOut.addEventListener("click", (event) => {
-    event.stopPropagation();
-    step(1 / ZOOM_STEP);
-  });
-
-  viewer.addEventListener(
-    "wheel",
-    (event) => {
-      event.preventDefault();
-      const next = clampScale(scale * Math.exp(-event.deltaY * 0.002));
-      // Keep the point under the pointer fixed; the stage scales around its centre.
-      const rect = viewer.getBoundingClientRect();
-      const px = event.clientX - rect.left - rect.width / 2 - x;
-      const py = event.clientY - rect.top - rect.height / 2 - y;
-      x -= px * (next / scale - 1);
-      y -= py * (next / scale - 1);
-      scale = next;
-      apply();
-    },
-    { passive: false },
-  );
-
-  let drag: { startX: number; startY: number; x: number; y: number } | null = null;
-  let dragged = false;
-  viewer.addEventListener("pointerdown", (event) => {
-    // The control bar is a group of buttons, not a grab handle.
-    if (controls.contains(event.target as Node)) return;
-    drag = { startX: event.clientX, startY: event.clientY, x, y };
-    dragged = false;
-    viewer.setPointerCapture?.(event.pointerId);
-    viewer.classList.add("dragging");
-  });
-  viewer.addEventListener("pointermove", (event) => {
-    if (!drag) return;
-    const dx = event.clientX - drag.startX;
-    const dy = event.clientY - drag.startY;
-    if (Math.abs(dx) + Math.abs(dy) > 3) dragged = true;
-    x = drag.x + dx;
-    y = drag.y + dy;
-    apply();
-  });
-  const endDrag = () => {
-    drag = null;
-    viewer.classList.remove("dragging");
-  };
-  viewer.addEventListener("pointerup", endDrag);
-  viewer.addEventListener("pointercancel", endDrag);
-
-  reset.addEventListener("click", (event) => {
-    event.stopPropagation();
-    scale = 1;
-    x = 0;
-    y = 0;
-    apply();
-  });
-
-  const close = () => {
-    viewer.remove();
-    document.removeEventListener("keydown", onKey);
-  };
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key === "Escape") close();
-  };
-  viewer.addEventListener("click", (event) => {
-    // Anything outside the drawing itself counts as the backdrop.
-    if (!dragged && !copy.contains(event.target as Node)) close();
-  });
-  document.addEventListener("keydown", onKey);
-  document.body.append(viewer);
 }

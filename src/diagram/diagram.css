@@ -53,8 +53,7 @@
   opacity: 1;
 }
 
-.diagram-toolbar button,
-.diagram-viewer-controls button {
+.diagram-toolbar button {
   font: inherit;
   font-size: 12px;
   padding: 2px 8px;
@@ -63,41 +62,4 @@
   background: var(--panel);
   color: var(--fg);
   cursor: pointer;
-}
-
-.diagram-viewer {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  cursor: grab;
-  touch-action: none;
-}
-
-.diagram-viewer.dragging {
-  cursor: grabbing;
-}
-
-.diagram-viewer-stage {
-  width: 90vw;
-  height: 90vh;
-  display: grid;
-  place-items: center;
-  transform-origin: center;
-}
-
-.diagram-viewer-stage svg {
-  width: 100%;
-  height: 100%;
-}
-
-.diagram-viewer-controls {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  display: flex;
-  gap: 6px;
 }

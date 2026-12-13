@@ -154,21 +154,21 @@ describe("Diagram renderer", () => {
     await flush();
 
     diagrams.at(0)!.querySelector<HTMLElement>(".diagram-svg")!.click();
-    const viewer = document.querySelector<HTMLElement>(".diagram-viewer")!;
+    const viewer = document.querySelector<HTMLElement>(".zoom-viewer")!;
     expect(viewer.querySelector("svg")).not.toBeNull();
-    const stage = viewer.querySelector<HTMLElement>(".diagram-viewer-stage")!;
+    const stage = viewer.querySelector<HTMLElement>(".zoom-viewer-stage")!;
 
     viewer.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }));
     expect(stage.style.transform).toMatch(/scale\((?!1\))/);
-    viewer.querySelector<HTMLButtonElement>(".diagram-viewer-reset")!.click();
+    viewer.querySelector<HTMLButtonElement>(".zoom-viewer-reset")!.click();
     expect(stage.style.transform).toMatch(/^translate\(0px(, 0px)?\) scale\(1\)$/);
 
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    expect(document.querySelector(".diagram-viewer")).toBeNull();
+    expect(document.querySelector(".zoom-viewer")).toBeNull();
 
     diagrams.at(0)!.querySelector<HTMLElement>(".diagram-svg")!.click();
-    document.querySelector<HTMLElement>(".diagram-viewer")!.click();
-    expect(document.querySelector(".diagram-viewer")).toBeNull();
+    document.querySelector<HTMLElement>(".zoom-viewer")!.click();
+    expect(document.querySelector(".zoom-viewer")).toBeNull();
   });
 
   it("zooms in and out by the viewer's buttons, and stays open", async () => {
@@ -179,17 +179,17 @@ describe("Diagram renderer", () => {
     await flush();
 
     diagrams.at(0)!.querySelector<HTMLElement>(".diagram-svg")!.click();
-    const viewer = document.querySelector<HTMLElement>(".diagram-viewer")!;
-    const stage = viewer.querySelector<HTMLElement>(".diagram-viewer-stage")!;
-    const zoomIn = viewer.querySelector<HTMLButtonElement>(".diagram-viewer-zoom-in")!;
-    const zoomOut = viewer.querySelector<HTMLButtonElement>(".diagram-viewer-zoom-out")!;
+    const viewer = document.querySelector<HTMLElement>(".zoom-viewer")!;
+    const stage = viewer.querySelector<HTMLElement>(".zoom-viewer-stage")!;
+    const zoomIn = viewer.querySelector<HTMLButtonElement>(".zoom-viewer-zoom-in")!;
+    const zoomOut = viewer.querySelector<HTMLButtonElement>(".zoom-viewer-zoom-out")!;
     const scaleOf = () => Number(/scale\(([\d.]+)\)/.exec(stage.style.transform)![1]);
 
     zoomIn.click();
     expect(scaleOf()).toBeCloseTo(1.25);
     zoomIn.click();
     expect(scaleOf()).toBeCloseTo(1.5625);
-    expect(document.querySelector(".diagram-viewer")).not.toBeNull();
+    expect(document.querySelector(".zoom-viewer")).not.toBeNull();
 
     zoomOut.click();
     zoomOut.click();
@@ -203,7 +203,7 @@ describe("Diagram renderer", () => {
     for (let i = 0; i < 40; i++) zoomOut.click();
     expect(scaleOf()).toBeCloseTo(0.1);
 
-    viewer.querySelector<HTMLButtonElement>(".diagram-viewer-reset")!.click();
+    viewer.querySelector<HTMLButtonElement>(".zoom-viewer-reset")!.click();
     expect(scaleOf()).toBe(1);
   });
 });

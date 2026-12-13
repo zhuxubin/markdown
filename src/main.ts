@@ -6,6 +6,7 @@ import "./diagram/diagram.css";
 import { Docs } from "./mygo";
 import "./style.css";
 import { followSystemTheme, systemTheme } from "./theme/theme";
+import "./view/zoomViewer.css";
 import { connectFileEvents } from "./workspace/fileEvents";
 import { connectMenuEvents } from "./workspace/menuEvents";
 import { connectOpenSources } from "./workspace/openSources";

@@ -462,6 +462,14 @@ body {
   color: var(--accent);
 }
 
+/* Images shrink to the column instead of widening the Document; a click
+   opens one whole in the zoom viewer. */
+.markdown-body img {
+  max-width: 100%;
+  height: auto;
+  cursor: zoom-in;
+}
+
 .markdown-body table {
   border-collapse: collapse;
 }
