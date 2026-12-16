@@ -32,6 +32,14 @@ _Avoid_: 图片、Mermaid 块、流程图（流程图只是其中一种）
 程序退出时保存的 **Document List** 和 **Active Document**，下次启动时恢复。
 _Avoid_: 工作区、历史记录
 
+**Appearance（外观）**:
+用户选择的配色设置：System（跟随系统，默认）、Light（浅色）或 Dark（深色）。选 Light 或 Dark 后不随系统切换改变，直到用户切回 System。
+_Avoid_: 主题（**Theme** 指最终生效的明暗）、模式
+
+**Theme（主题）**:
+最终生效的明暗，只有 light 和 dark 两个值，由 **Appearance** 和系统设置共同决定。整个界面（内容、代码高亮、**Diagram** 与原生窗口外观）都跟随它。
+_Avoid_: 外观、配色方案
+
 **Mode（模式）**:
 窗口当前是 **Read Mode** 还是 **Edit Mode**。整个窗口只有一个模式，切换 **Document** 不改变它，并随 **Session** 保存。
 _Avoid_: 视图、状态、布局

@@ -37,6 +37,16 @@ type Docs struct {
 	// sessionFinal is set once the Session was saved on quit.
 	sessionFinal bool
 
+	// settingsFile is where the Settings (the Appearance) are kept; tests
+	// point it at a temp dir.
+	settingsFile func() (string, error)
+	settingsMu   sync.Mutex
+	// appearance is the current Appearance; guarded by settingsMu.
+	appearance Appearance
+	// applyAppearance applies an Appearance to the native theme; tests
+	// replace it, since the native one needs a running app.
+	applyAppearance func(Appearance)
+
 	// quitAllowed is set once the page dealt with its unsaved edits and
 	// asked to quit, so the same guard lets the quit through.
 	quitAllowed atomic.Bool
@@ -80,7 +90,10 @@ func NewDocs(dialog Dialog) *Docs {
 		emitFile:        func(e DocFileEvent) { _ = DocFile.Broadcast(e) },
 		emitConfirmQuit: func() { _ = ConfirmQuit.Broadcast(struct{}{}) },
 
-		sessionFile: userDataSessionFile,
+		sessionFile:     userDataSessionFile,
+		settingsFile:    userDataSettingsFile,
+		appearance:      AppearanceSystem,
+		applyAppearance: func(a Appearance) { mygo.Theme.SetSource(a.themeSource()) },
 	}
 	d.watch.emit = func(e DocFileEvent) { d.emitFile(e) }
 	return d

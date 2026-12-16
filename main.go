@@ -71,12 +71,18 @@ func main() {
 		})
 	})
 	mygo.App.OnQuitCanceled(docs.quitCanceled)
-	mygo.App.SetMenu(appMenu(
-		func() { _ = OpenDialogRequested.Broadcast(struct{}{}) },
-		func() { _ = SaveRequested.Broadcast(struct{}{}) },
-	))
-
 	mygo.App.WhenReady(func() {
+		// The Appearance is read and applied before the window exists, so the
+		// app opens in it with no flash of the system's colours, and the menu
+		// checks it.
+		docs.startAppearance()
+		mygo.App.SetMenu(appMenu(
+			func() { _ = OpenDialogRequested.Broadcast(struct{}{}) },
+			func() { _ = SaveRequested.Broadcast(struct{}{}) },
+			docs.appearanceChoice(),
+			docs.chooseAppearance,
+		))
+
 		w := mygo.NewWindow(mygo.WindowOptions{
 			Title:           "Markdown Viewer",
 			URL:             "/",
