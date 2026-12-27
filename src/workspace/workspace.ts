@@ -110,6 +110,13 @@ export interface Workspace {
    */
   close(path: string): void;
   /**
+   * Moves the open Document at `path` to position `index` in the Document
+   * List (0 is the top; an index past either end is clamped). The Active
+   * Document, drafts and scroll positions stay as they are; an unknown path
+   * or a move that keeps it in place changes nothing.
+   */
+  move(path: string, index: number): void;
+  /**
    * The name to show for the open Document at `path`: its file name, plus
    * as many parent folders as it takes to tell it apart from other open
    * Documents with the same file name (`README.md — a`).
@@ -394,6 +401,17 @@ export function createWorkspace(backend: Backend): Workspace {
           ? (documents[index] ?? documents[index - 1] ?? null)
           : state.activeDocument;
       setState({ ...state, documents, activeDocument });
+    },
+    move(path, index) {
+      const from = state.documents.findIndex((d) => samePath(d.path, path));
+      if (from < 0 || !Number.isFinite(index)) return;
+      const documents = [...state.documents];
+      const [doc] = documents.splice(from, 1);
+      if (!doc) return;
+      const to = Math.min(Math.max(Math.trunc(index), 0), documents.length);
+      if (to === from) return;
+      documents.splice(to, 0, doc);
+      setState({ ...state, documents });
     },
     displayName(path) {
       return displayName(path, state.documents.map((d) => d.path));

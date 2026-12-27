@@ -561,6 +561,73 @@ describe("Workspace", () => {
     expect(workspace.scrollOf("/a.md")).toBe(0);
   });
 
+  describe("reordering the Document List", () => {
+    it("moves a Document up and down", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b", "/c.md": "c" }));
+      await workspace.open(["/a.md", "/b.md", "/c.md"]);
+
+      workspace.move("/c.md", 0);
+      expect(paths(workspace)).toEqual(["/c.md", "/a.md", "/b.md"]);
+
+      workspace.move("/c.md", 2);
+      expect(paths(workspace)).toEqual(["/a.md", "/b.md", "/c.md"]);
+
+      workspace.move("/a.md", 1);
+      expect(paths(workspace)).toEqual(["/b.md", "/a.md", "/c.md"]);
+    });
+
+    it("clamps an index past either end", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b", "/c.md": "c" }));
+      await workspace.open(["/a.md", "/b.md", "/c.md"]);
+
+      workspace.move("/c.md", -5);
+      expect(paths(workspace)).toEqual(["/c.md", "/a.md", "/b.md"]);
+
+      workspace.move("/c.md", 99);
+      expect(paths(workspace)).toEqual(["/a.md", "/b.md", "/c.md"]);
+    });
+
+    it("keeps the Active Document, drafts and scroll positions", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b" }));
+      await workspace.open(["/a.md", "/b.md"]);
+      workspace.activate("/b.md");
+      workspace.setDraft("/a.md", "changed");
+      workspace.setScroll("/a.md", 40);
+      workspace.setScroll("/b.md", 120);
+
+      workspace.move("/a.md", 1);
+
+      expect(paths(workspace)).toEqual(["/b.md", "/a.md"]);
+      expect(workspace.state.activeDocument?.path).toBe("/b.md");
+      expect(workspace.state.documents.find((d) => d.path === "/a.md")?.draft).toBe("changed");
+      expect(workspace.scrollOf("/a.md")).toBe(40);
+      expect(workspace.scrollOf("/b.md")).toBe(120);
+    });
+
+    it("changes nothing for an unknown Document or a move to the same place", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b" }));
+      await workspace.open(["/a.md", "/b.md"]);
+      let notified = 0;
+      workspace.subscribe(() => notified++);
+
+      workspace.move("/nope.md", 0);
+      workspace.move("/a.md", 0);
+      workspace.move("/b.md", 1);
+
+      expect(paths(workspace)).toEqual(["/a.md", "/b.md"]);
+      expect(notified).toBe(0);
+    });
+
+    it("exports the new order in the Session", async () => {
+      const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b", "/c.md": "c" }));
+      await workspace.open(["/a.md", "/b.md", "/c.md"]);
+
+      workspace.move("/c.md", 0);
+
+      expect(workspace.exportSession().documents.map((d) => d.path)).toEqual(["/c.md", "/a.md", "/b.md"]);
+    });
+  });
+
   describe("Session", () => {
     it("exports the Document List in order, the Active Document and each scroll position", async () => {
       const workspace = createWorkspace(fakeBackend({ "/a.md": "a", "/b.md": "b", "/c.md": "c" }));
